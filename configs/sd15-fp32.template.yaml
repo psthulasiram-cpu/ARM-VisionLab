@@ -1,0 +1,20 @@
+# Baseline: Stable Diffusion 1.5, 512x512, 20 steps, FP32.
+# Copy to configs/sd15-fp32.yaml, then fill in the two marked values.
+name: sd15-fp32
+seed: 0
+workload:
+  source: pretrained
+  model_id: stable-diffusion-v1-5/stable-diffusion-v1-5
+  revision: FILL_IN   # avl resolve-revision stable-diffusion-v1-5/stable-diffusion-v1-5
+  height: 512
+  width: 512
+  steps: 20
+  guidance_scale: 7.5
+runtime:
+  threads: 10         # set to your performance-core count: see core_types in `avl hardware`
+  dtype: float32
+protocol:
+  processes: 5
+  warmup: 1
+  repeats: 3
+  cooldown_s: 30

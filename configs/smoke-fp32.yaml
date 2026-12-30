@@ -1,0 +1,16 @@
+# Checks the pipeline end to end in seconds. Random weights: the timings mean nothing.
+name: smoke-fp32
+seed: 0
+workload:
+  source: random-tiny
+  height: 64
+  width: 64
+  steps: 3
+  guidance_scale: 7.5
+runtime:
+  threads: 2
+  dtype: float32
+protocol:
+  processes: 3
+  warmup: 1
+  repeats: 3
