@@ -1,0 +1,79 @@
+"""Command line: avl hardware | validate | run | summarise | compare | resolve-revision."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from . import config, hardware, report, runner
+
+
+def _show(data: Any) -> None:
+    print(json.dumps(data, indent=2))
+
+
+def _select(records: list[report.Record], name: str) -> list[report.Record]:
+    groups = report.group(r for r in records if r["config"]["name"] == name)
+    if len(groups) != 1:
+        raise report.ReportError(f"expected one group of runs named {name!r}, found {len(groups)}")
+    return next(iter(groups.values()))
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="avl", description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("hardware", help="describe this machine")
+    p = sub.add_parser("validate", help="check config files without running them")
+    p.add_argument("configs", nargs="+", type=Path)
+    p = sub.add_parser("run", help="measure one or more configs, interleaved")
+    p.add_argument("configs", nargs="+", type=Path)
+    p.add_argument("--out", type=Path, default=Path("results/raw"))
+    p.add_argument("--order-seed", type=int, default=0)
+    p = sub.add_parser("summarise", help="summarise result files")
+    p.add_argument("results", nargs="+", type=Path)
+    p = sub.add_parser("compare", help="speedup of one named config over another")
+    p.add_argument("results", nargs="+", type=Path)
+    p.add_argument("--baseline", required=True)
+    p.add_argument("--candidate", required=True)
+    p = sub.add_parser("resolve-revision", help="print the current commit of a Hugging Face model")
+    p.add_argument("model_id")
+    return parser
+
+
+def _dispatch(args: argparse.Namespace) -> None:
+    if args.command == "hardware":
+        _show(hardware.collect())
+    elif args.command in ("validate", "run"):
+        experiments = [config.load(path) for path in args.configs]
+        names = [e.name for e in experiments]
+        if len(set(names)) != len(names):
+            raise config.ConfigError("config names must be unique within a run")
+        if args.command == "validate":
+            for e in experiments:
+                print(f"ok  {e.name}  {e.config_hash}")
+        else:
+            print(runner.run(experiments, args.out, args.order_seed))
+    elif args.command == "summarise":
+        _show([report.summarise(g) for g in report.group(report.read(args.results)).values()])
+    elif args.command == "compare":
+        records = report.read(args.results)
+        _show(report.compare(_select(records, args.baseline), _select(records, args.candidate)))
+    else:
+        from huggingface_hub import model_info
+
+        print(model_info(args.model_id).sha)
+
+
+def main() -> None:
+    args = _parser().parse_args()
+    try:
+        _dispatch(args)
+    except (config.ConfigError, report.ReportError, runner.WorkerError, OSError) as exc:
+        sys.exit(f"error: {exc}")
+
+
+if __name__ == "__main__":
+    main()
