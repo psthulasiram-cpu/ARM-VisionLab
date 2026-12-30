@@ -27,7 +27,11 @@ def changed(section, **values):
     return data
 
 
-@pytest.mark.parametrize("path", sorted(ROOT.glob("configs/smoke-*.yaml")), ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "path",
+    sorted(p for p in ROOT.glob("configs/*.yaml") if "template" not in p.name),
+    ids=lambda p: p.name,
+)
 def test_shipped_configs_are_valid(path):
     assert config.load(path).name == path.stem
 

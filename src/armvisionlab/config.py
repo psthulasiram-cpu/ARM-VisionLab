@@ -9,13 +9,13 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-SOURCES = ("random-tiny", "pretrained")
+SOURCES = ("random-tiny", "random-sd15", "pretrained")
 DTYPES = ("float32", "bfloat16")
 SCHEDULERS = ("ddim", "euler")
 _COMMIT = re.compile(r"[0-9a-f]{40}")
@@ -75,6 +75,13 @@ class Experiment:
         condition = {k: v for k, v in self.to_dict().items() if k not in ("name", "protocol")}
         text = json.dumps(condition, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+    def with_threads(self, threads: int) -> Experiment:
+        """The same experiment at another thread count, named so results stay distinguishable."""
+        if threads < 1:
+            raise ConfigError("threads must be >= 1")
+        runtime = replace(self.runtime, threads=threads)
+        return replace(self, name=f"{self.name}-t{threads}", runtime=runtime)
 
 
 _TYPES: dict[str, tuple[type, ...]] = {

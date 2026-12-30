@@ -14,6 +14,7 @@ from typing import Any
 import torch
 
 from ..config import Workload
+from . import architecture
 
 DTYPES = {"float32": torch.float32, "bfloat16": torch.bfloat16}
 
@@ -31,7 +32,7 @@ class LatentDiffusion:
         self.spec = spec
         self.seed = seed
         self.dtype = DTYPES[dtype]
-        if spec.source == "random-tiny":
+        if spec.source != "pretrained":
             self._build_random()
         else:
             self._load_pretrained()
@@ -39,35 +40,10 @@ class LatentDiffusion:
             module.to(device="cpu", dtype=self.dtype).eval()
 
     def _build_random(self) -> None:
-        """A miniature model with random weights: exercises the code, says nothing about speed."""
-        from diffusers import AutoencoderKL, UNet2DConditionModel
-        from transformers import CLIPTextConfig, CLIPTextModel
-
+        """Random weights: exercises the code, but its images and timings are not results."""
         torch.manual_seed(self.seed)
-        self.unet = UNet2DConditionModel(
-            sample_size=self.spec.height // 8,
-            block_out_channels=(32, 64),
-            layers_per_block=1,
-            down_block_types=("DownBlock2D", "CrossAttnDownBlock2D"),
-            up_block_types=("CrossAttnUpBlock2D", "UpBlock2D"),
-            cross_attention_dim=32,
-            attention_head_dim=2,
-        )
-        self.vae = AutoencoderKL(
-            block_out_channels=(32, 32, 32, 32),
-            down_block_types=("DownEncoderBlock2D",) * 4,
-            up_block_types=("UpDecoderBlock2D",) * 4,
-            latent_channels=4,
-        )
-        self.text_encoder = CLIPTextModel(
-            CLIPTextConfig(
-                vocab_size=1000,
-                hidden_size=32,
-                intermediate_size=37,
-                num_hidden_layers=2,
-                num_attention_heads=4,
-            )
-        )
+        parts = architecture.build(self.spec.source, self.spec.height)
+        self.text_encoder, self.unet, self.vae = parts
         ids = torch.randint(0, 1000, (1, 77), generator=torch.Generator().manual_seed(self.seed))
         self._prompt_ids, self._empty_ids = ids, torch.zeros_like(ids)
         self._scheduler_config: dict[str, Any] = {}

@@ -27,7 +27,8 @@ def test_schedule_is_blocked_random_and_repeatable():
 @pytest.mark.parametrize(
     ("source", "platform", "ci", "commit", "dirty", "expected"),
     [
-        ("random-tiny", "arm-linux", False, "abc", False, "pipeline-test"),
+        ("random-tiny", "arm-linux", False, "abc", False, "random-weights"),
+        ("random-sd15", "arm-linux", False, "abc", False, "random-weights"),
         ("pretrained", "not-arm", False, "abc", False, "not-arm"),
         ("pretrained", "arm-linux", True, "abc", False, "ci-smoke"),
         ("pretrained", "arm-linux", False, "abc", True, "uncommitted-code"),
@@ -71,3 +72,13 @@ def test_a_failed_worker_is_an_error(monkeypatch):
     monkeypatch.setattr(config.Experiment, "to_dict", lambda self: broken)
     with pytest.raises(runner.WorkerError, match="nonsense"):
         runner.run_worker(exp)
+
+
+@pytest.mark.slow
+def test_profile_accounts_for_the_time():
+    record = runner.run_profile(load("smoke-fp32", warmup=1, repeats=2))
+    self_s = record["result"]["self_s"]
+    assert record["evidence"] == "random-weights"
+    assert {"text_encoder", "denoiser", "vae_decoder"} <= set(self_s)
+    assert max(self_s["denoiser"], key=self_s["denoiser"].get) != "other"
+    assert self_s["denoiser"]["convolution"] > 0

@@ -1,0 +1,17 @@
+# Stable Diffusion 1.5 at full size with random weights: no download.
+# For `avl count`, and for trying `avl profile`. Its timings are never results.
+name: sd15-architecture
+seed: 0
+workload:
+  source: random-sd15
+  height: 512
+  width: 512
+  steps: 2
+  guidance_scale: 7.5
+runtime:
+  threads: 2
+  dtype: float32
+protocol:
+  processes: 1
+  warmup: 1
+  repeats: 1

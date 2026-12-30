@@ -1,4 +1,5 @@
-"""Command line: avl hardware | validate | run | summarise | compare | resolve-revision."""
+"""Command line: avl hardware | validate | count | profile | run | summarise | compare |
+resolve-revision."""
 
 from __future__ import annotations
 
@@ -32,6 +33,11 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("configs", nargs="+", type=Path)
     p.add_argument("--out", type=Path, default=Path("results/raw"))
     p.add_argument("--order-seed", type=int, default=0)
+    p.add_argument("--threads", type=int, nargs="+", help="sweep these thread counts")
+    p = sub.add_parser("count", help="arithmetic and data per operator; runs no model")
+    p.add_argument("config", type=Path)
+    p = sub.add_parser("profile", help="time per operator, from a separate profiled run")
+    p.add_argument("config", type=Path)
     p = sub.add_parser("summarise", help="summarise result files")
     p.add_argument("results", nargs="+", type=Path)
     p = sub.add_parser("compare", help="speedup of one named config over another")
@@ -46,8 +52,16 @@ def _parser() -> argparse.ArgumentParser:
 def _dispatch(args: argparse.Namespace) -> None:
     if args.command == "hardware":
         _show(hardware.collect())
+    elif args.command == "count":
+        from . import counting
+
+        _show(counting.count(config.load(args.config)))
+    elif args.command == "profile":
+        _show(runner.run_profile(config.load(args.config)))
     elif args.command in ("validate", "run"):
         experiments = [config.load(path) for path in args.configs]
+        if args.command == "run" and args.threads:
+            experiments = [e.with_threads(t) for e in experiments for t in args.threads]
         names = [e.name for e in experiments]
         if len(set(names)) != len(names):
             raise config.ConfigError("config names must be unique within a run")

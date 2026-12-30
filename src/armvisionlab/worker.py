@@ -1,4 +1,4 @@
-"""One process replicate. Started by the runner; reads a config on stdin, prints JSON."""
+"""One process. Started by the runner; reads a job on stdin, prints JSON."""
 
 from __future__ import annotations
 
@@ -49,10 +49,29 @@ def measure(exp: config.Experiment) -> dict[str, Any]:
     }
 
 
+def profile(exp: config.Experiment) -> dict[str, Any]:
+    import torch
+
+    torch.set_num_threads(exp.runtime.threads)
+
+    from .profiling import profile as run_profile
+    from .workloads.latent_diffusion import LatentDiffusion
+
+    model = LatentDiffusion(exp.workload, exp.runtime.dtype, exp.seed)
+    for _ in range(exp.protocol.warmup):
+        model.generate()
+    plain = [model.generate().total_s for _ in range(exp.protocol.repeats)]
+    return {"unprofiled_total_s": plain, **run_profile(model, exp.protocol.repeats)}
+
+
+JOBS = {"measure": measure, "profile": profile}
+
+
 def main() -> None:
     # Libraries may print to stdout; keep it for the result alone.
     out, sys.stdout = sys.stdout, sys.stderr
-    result = measure(config.from_dict(json.load(sys.stdin)))
+    job = json.load(sys.stdin)
+    result = JOBS[job["job"]](config.from_dict(job["config"]))
     json.dump(result, out)
 
 

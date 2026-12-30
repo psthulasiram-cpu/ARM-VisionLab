@@ -24,8 +24,8 @@ class WorkerError(RuntimeError):
 
 def evidence_class(exp: Experiment, hw: dict[str, Any], env: dict[str, Any]) -> str:
     """What a result may be used to claim. Anything not 'measurement' stays out of the report."""
-    if exp.workload.source == "random-tiny":
-        return "pipeline-test"
+    if exp.workload.source != "pretrained":
+        return "random-weights"
     if hw["platform_class"] == "not-arm":
         return "not-arm"
     if env["ci"]:
@@ -50,23 +50,42 @@ def schedule(experiments: Sequence[Experiment], order_seed: int) -> list[tuple[i
     return plan
 
 
-def run_worker(exp: Experiment, timeout_s: float | None = None) -> dict[str, Any]:
+def _start(job: str, exp: Experiment) -> dict[str, Any]:
     env = {**os.environ, "OMP_NUM_THREADS": str(exp.runtime.threads)}
     done = subprocess.run(
         [sys.executable, "-m", "armvisionlab.worker"],
-        input=json.dumps(exp.to_dict()),
+        input=json.dumps({"job": job, "config": exp.to_dict()}),
         capture_output=True,
         text=True,
         env=env,
-        timeout=timeout_s,
         check=False,
     )
     if done.returncode != 0:
         raise WorkerError(f"{exp.name}: worker exited {done.returncode}\n{done.stderr[-3000:]}")
     result: dict[str, Any] = json.loads(done.stdout)
+    return result
+
+
+def run_worker(exp: Experiment) -> dict[str, Any]:
+    result = _start("measure", exp)
     if not all(run["finite"] for run in result["runs"]):
         raise WorkerError(f"{exp.name}: the image contains NaN or infinity; timing discarded")
     return result
+
+
+def run_profile(exp: Experiment) -> dict[str, Any]:
+    env, hw = environment.collect(), hardware.collect()
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "kind": "profile",
+        "timestamp_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+        "evidence": evidence_class(exp, hw, env),
+        "config_hash": exp.config_hash,
+        "config": exp.to_dict(),
+        "hardware": hw,
+        "environment": env,
+        "result": _start("profile", exp),
+    }
 
 
 def run(
