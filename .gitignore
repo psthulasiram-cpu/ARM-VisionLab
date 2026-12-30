@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+*.egg-info/
+
+# Model weights and exports: downloaded or rebuilt, never committed
+models/
+*.safetensors
+*.ckpt
+*.bin
+*.onnx
+*.onnx.data
+*.pte
+*.pt
+*.pth
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Scratch results. Curated runs go in results/published/
+results/raw/*
+!results/raw/.gitkeep
+results/images/
+
+.DS_Store

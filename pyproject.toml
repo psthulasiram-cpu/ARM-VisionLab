@@ -1,0 +1,60 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "armvisionlab"
+version = "0.1.0"
+description = "Reproducible CPU benchmarking of generative visual AI workloads on Arm"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "accelerate>=1.16",
+  "diffusers>=0.44,<0.45",
+  "numpy>=2.0",
+  "psutil>=7.0",
+  "pyyaml>=6.0",
+  "torch>=2.16,<2.17",
+  "transformers>=5.27,<6",
+]
+
+[project.scripts]
+avl = "armvisionlab.cli:main"
+
+[dependency-groups]
+dev = ["mypy>=2.5", "pytest>=9.2", "ruff>=0.15", "types-psutil", "types-PyYAML"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/armvisionlab"]
+
+[tool.uv]
+# Only the platforms this project uses. torch needs macOS 14 or later.
+environments = [
+  "sys_platform == 'darwin' and platform_machine == 'arm64'",
+  "sys_platform == 'linux' and platform_machine == 'aarch64'",
+  "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+packages = ["armvisionlab"]
+mypy_path = "src"
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["diffusers.*", "transformers.*", "huggingface_hub.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = ["slow: starts worker processes and builds a tiny model"]
