@@ -1,0 +1,380 @@
+{
+  "name": "sd15-architecture",
+  "config_hash": "ab18aa008acb",
+  "config": {
+    "name": "sd15-architecture",
+    "seed": 0,
+    "workload": {
+      "source": "random-sd15",
+      "height": 512,
+      "width": 512,
+      "steps": 2,
+      "guidance_scale": 7.5,
+      "scheduler": "ddim",
+      "batch_size": 1,
+      "prompt": "a photograph of a red bicycle leaning against a brick wall",
+      "model_id": null,
+      "revision": null
+    },
+    "runtime": {
+      "threads": 2,
+      "dtype": "float32",
+      "backend": "pytorch-eager"
+    },
+    "protocol": {
+      "processes": 1,
+      "warmup": 1,
+      "repeats": 1,
+      "cooldown_s": 0.0
+    }
+  },
+  "parameters": {
+    "text_encoder": 123060480,
+    "denoiser": 859520964,
+    "vae": 83653863
+  },
+  "components": {
+    "text_encoder": {
+      "calls_per_image_batch": 1,
+      "flops": 26597007360,
+      "bytes": 696263732,
+      "categories": {
+        "linear": {
+          "calls": 72,
+          "flops": 26159874048,
+          "bytes": 442257408
+        },
+        "attention": {
+          "calls": 12,
+          "flops": 437133312,
+          "bytes": 22708224
+        },
+        "normalisation": {
+          "calls": 25,
+          "flops": 0,
+          "bytes": 23838800
+        },
+        "activation": {
+          "calls": 12,
+          "flops": 0,
+          "bytes": 45416448
+        },
+        "elementwise": {
+          "calls": 49,
+          "flops": 0,
+          "bytes": 148786176
+        },
+        "data movement": {
+          "calls": 16,
+          "flops": 0,
+          "bytes": 12775994
+        },
+        "other": {
+          "calls": 4,
+          "flops": 0,
+          "bytes": 480682
+        }
+      },
+      "operators": {
+        "addmm": {
+          "calls": 72,
+          "flops": 26159874048,
+          "bytes": 442257408
+        },
+        "mul": {
+          "calls": 24,
+          "flops": 0,
+          "bytes": 113541120
+        },
+        "sigmoid": {
+          "calls": 12,
+          "flops": 0,
+          "bytes": 45416448
+        },
+        "add": {
+          "calls": 25,
+          "flops": 0,
+          "bytes": 35245056
+        },
+        "native_layer_norm": {
+          "calls": 25,
+          "flops": 0,
+          "bytes": 23838800
+        },
+        "scaled_dot_product_attention": {
+          "calls": 12,
+          "flops": 437133312,
+          "bytes": 22708224
+        },
+        "clone": {
+          "calls": 12,
+          "flops": 0,
+          "bytes": 11354112
+        },
+        "embedding": {
+          "calls": 2,
+          "flops": 0,
+          "bytes": 1419264
+        },
+        "index": {
+          "calls": 1,
+          "flops": 0,
+          "bytes": 479264
+        },
+        "_to_copy": {
+          "calls": 2,
+          "flops": 0,
+          "bytes": 2618
+        },
+        "eq": {
+          "calls": 1,
+          "flops": 0,
+          "bytes": 770
+        },
+        "argmax": {
+          "calls": 1,
+          "flops": 0,
+          "bytes": 632
+        },
+        "arange": {
+          "calls": 1,
+          "flops": 0,
+          "bytes": 16
+        }
+      }
+    },
+    "denoiser": {
+      "calls_per_image_batch": 2,
+      "flops": 1606546882560,
+      "bytes": 14231263792,
+      "categories": {
+        "convolution": {
+          "calls": 98,
+          "flops": 887892213760,
+          "bytes": 3483271440
+        },
+        "linear": {
+          "calls": 184,
+          "flops": 466550128640,
+          "bytes": 3514320896
+        },
+        "attention": {
+          "calls": 32,
+          "flops": 252104540160,
+          "bytes": 569809920
+        },
+        "normalisation": {
+          "calls": 109,
+          "flops": 0,
+          "bytes": 1277456384
+        },
+        "activation": {
+          "calls": 84,
+          "flops": 0,
+          "bytes": 1275801600
+        },
+        "elementwise": {
+          "calls": 185,
+          "flops": 0,
+          "bytes": 3261901448
+        },
+        "data movement": {
+          "calls": 66,
+          "flops": 0,
+          "bytes": 848701464
+        },
+        "other": {
+          "calls": 1,
+          "flops": 0,
+          "bytes": 640
+        }
+      },
+      "operators": {
+        "convolution": {
+          "calls": 98,
+          "flops": 887892213760,
+          "bytes": 3483271440
+        },
+        "addmm": {
+          "calls": 88,
+          "flops": 358304972800,
+          "bytes": 2469637120
+        },
+        "add": {
+          "calls": 108,
+          "flops": 0,
+          "bytes": 1590720000
+        },
+        "mul": {
+          "calls": 19,
+          "flops": 0,
+          "bytes": 1108874888
+        },
+        "mm": {
+          "calls": 96,
+          "flops": 108245155840,
+          "bytes": 1044683776
+        },
+        "gelu": {
+          "calls": 16,
+          "flops": 0,
+          "bytes": 739246080
+        },
+        "native_group_norm": {
+          "calls": 61,
+          "flops": 0,
+          "bytes": 721428992
+        },
+        "scaled_dot_product_attention": {
+          "calls": 32,
+          "flops": 252104540160,
+          "bytes": 569809920
+        },
+        "div": {
+          "calls": 55,
+          "flops": 0,
+          "bytes": 562300160
+        },
+        "native_layer_norm": {
+          "calls": 48,
+          "flops": 0,
+          "bytes": 556027392
+        },
+        "clone": {
+          "calls": 48,
+          "flops": 0,
+          "bytes": 554434560
+        },
+        "silu": {
+          "calls": 68,
+          "flops": 0,
+          "bytes": 536555520
+        },
+        "cat": {
+          "calls": 14,
+          "flops": 0,
+          "bytes": 251668480
+        },
+        "upsample_nearest2d": {
+          "calls": 3,
+          "flops": 0,
+          "bytes": 42598400
+        },
+        "sin": {
+          "calls": 1,
+          "flops": 0,
+          "bytes": 2560
+        },
+        "cos": {
+          "calls": 1,
+          "flops": 0,
+          "bytes": 2560
+        },
+        "exp": {
+          "calls": 1,
+          "flops": 0,
+          "bytes": 1280
+        },
+        "arange": {
+          "calls": 1,
+          "flops": 0,
+          "bytes": 640
+        },
+        "_to_copy": {
+          "calls": 1,
+          "flops": 0,
+          "bytes": 24
+        }
+      }
+    },
+    "vae_decoder": {
+      "calls_per_image_batch": 1,
+      "flops": 2514518933504,
+      "bytes": 16810754652,
+      "categories": {
+        "convolution": {
+          "calls": 36,
+          "flops": 2471569260544,
+          "bytes": 5003680860
+        },
+        "linear": {
+          "calls": 4,
+          "flops": 8589934592,
+          "bytes": 71305216
+        },
+        "attention": {
+          "calls": 1,
+          "flops": 34359738368,
+          "bytes": 33554432
+        },
+        "normalisation": {
+          "calls": 30,
+          "flops": 0,
+          "bytes": 3674310144
+        },
+        "activation": {
+          "calls": 29,
+          "flops": 0,
+          "bytes": 3657433088
+        },
+        "elementwise": {
+          "calls": 33,
+          "flops": 0,
+          "bytes": 3825211392
+        },
+        "data movement": {
+          "calls": 3,
+          "flops": 0,
+          "bytes": 545259520
+        }
+      },
+      "operators": {
+        "convolution": {
+          "calls": 36,
+          "flops": 2471569260544,
+          "bytes": 5003680860
+        },
+        "native_group_norm": {
+          "calls": 30,
+          "flops": 0,
+          "bytes": 3674310144
+        },
+        "silu": {
+          "calls": 29,
+          "flops": 0,
+          "bytes": 3657433088
+        },
+        "add": {
+          "calls": 18,
+          "flops": 0,
+          "bytes": 2315261952
+        },
+        "div": {
+          "calls": 15,
+          "flops": 0,
+          "bytes": 1509949440
+        },
+        "upsample_nearest2d": {
+          "calls": 3,
+          "flops": 0,
+          "bytes": 545259520
+        },
+        "mm": {
+          "calls": 3,
+          "flops": 6442450944,
+          "bytes": 53477376
+        },
+        "scaled_dot_product_attention": {
+          "calls": 1,
+          "flops": 34359738368,
+          "bytes": 33554432
+        },
+        "addmm": {
+          "calls": 1,
+          "flops": 2147483648,
+          "bytes": 17827840
+        }
+      }
+    }
+  }
+}

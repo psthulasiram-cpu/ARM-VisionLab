@@ -1,0 +1,282 @@
+{
+ "schema_version": 1,
+ "kind": "profile",
+ "timestamp_utc": "2026-12-30T01:25:49+00:00",
+ "evidence": "random-weights",
+ "config_hash": "ab18aa008acb",
+ "config": {
+  "name": "sd15-architecture",
+  "seed": 0,
+  "workload": {
+   "source": "random-sd15",
+   "height": 512,
+   "width": 512,
+   "steps": 2,
+   "guidance_scale": 7.5,
+   "scheduler": "ddim",
+   "batch_size": 1,
+   "prompt": "a photograph of a red bicycle leaning against a brick wall",
+   "model_id": null,
+   "revision": null
+  },
+  "runtime": {
+   "threads": 2,
+   "dtype": "float32",
+   "backend": "pytorch-eager"
+  },
+  "protocol": {
+   "processes": 1,
+   "warmup": 1,
+   "repeats": 1,
+   "cooldown_s": 0.0
+  }
+ },
+ "hardware": {
+  "id": "b232c2359263",
+  "platform_class": "arm-linux",
+  "machine": "aarch64",
+  "cpu": "Neoverse N2",
+  "core_types": {
+   "Neoverse N2": 2
+  },
+  "features": [
+   "bf16",
+   "dotprod",
+   "fp16",
+   "i8mm",
+   "sve",
+   "sve2"
+  ],
+  "logical_cpus": 2,
+  "memory_bytes": 8290013184,
+  "virtualisation": "microsoft",
+  "power": {
+   "governor": null
+  },
+  "load_1m": 2.12841796875
+ },
+ "environment": {
+  "python": "3.13.18",
+  "os": "Linux-7.0.0-1020-azure-aarch64-with-glibc2.39",
+  "packages": {
+   "torch": "2.16.0",
+   "diffusers": "0.44.0",
+   "transformers": "5.27.1",
+   "numpy": "2.6.0",
+   "accelerate": "1.16.0"
+  },
+  "torch_build": "PyTorch built with:\n  - GCC 13.3\n  - C++ Version: 202002\n  - Intel(R) MKL-DNN v3.14.1 (Git Hash a190d4ab9b001e930d91a9c323089602b6c3d730)\n  - OpenMP 201511 (a.k.a. OpenMP 4.5)\n  - LAPACK is enabled (usually provided by MKL)\n  - CPU capability usage: SVE128\n  - Build settings: BLAS_INFO=nvpl, BUILD_TYPE=Release, COMMIT_SHA=3136e671b6655d0fc6b0ac390914ce030fdb473c, CUDA_FLAGS= -DLIBCUDACXX_ENABLE_SIMPLIFIED_COMPLEX_OPERATIONS -Xfatbin -compress-all -DONNX_NAMESPACE=onnx_torch -gencode arch=compute_80,code=sm_80 -gencode arch=compute_90,code=sm_90 -gencode arch=compute_100,code=sm_100 -gencode arch=compute_110,code=sm_110 -gencode arch=compute_120,code=sm_120 -Xcudafe --diag_suppress=cc_clobber_ignored,--diag_suppress=field_without_dll_interface,--diag_suppress=base_class_has_different_dll_interface,--diag_suppress=dll_interface_conflict_none_assumed,--diag_suppress=dll_interface_conflict_dllexport_assumed,--diag_suppress=bad_friend_decl --expt-relaxed-constexpr --expt-extended-lambda -Xfatbin -compress-all --threads 2 -compress-mode=size -Wno-deprecated-gpu-targets --expt-extended-lambda -DCUB_WRAPPED_NAMESPACE=at_cuda_detail -DDISABLE_CUSPARSE_DEPRECATED -DCUDA_HAS_FP16=1 -D__CUDA_NO_HALF_OPERATORS__ -D__CUDA_NO_HALF_CONVERSIONS__ -D__CUDA_NO_HALF2_OPERATORS__ -D__CUDA_NO_BFLOAT16_CONVERSIONS__ -DC10_NODEPRECATED, CUDA_VERSION=13.2, CUDNN_VERSION=9.28.1, CXX_COMPILER=/opt/rh/gcc-toolset-13/root/usr/bin/c++, CXX_FLAGS= -ffunction-sections -fdata-sections -fno-plt -fno-reorder-blocks-and-partition -fvisibility-inlines-hidden -DUSE_PTHREADPOOL -DNDEBUG -DUSE_KINETO -DHAS_CUPTI -DUSE_FBGEMM -DUSE_MSLK -DUSE_PYTORCH_QNNPACK -DAT_BUILD_ARM_VEC256_WITH_SLEEF -DSYMBOLICATE_MOBILE_DEBUG_HANDLE -O2 -fPIC -DC10_NODEPRECATED -Wall -Wextra -Werror=return-type -Werror=non-virtual-dtor -Werror=range-loop-construct -Werror=bool-operation -Wnarrowing -Wno-missing-field-initializers -Wno-unknown-pragmas -Wno-unused-parameter -Wno-strict-overflow -Wno-strict-aliasing -Wno-stringop-overflow -Wsuggest-override -Wno-psabi -Wno-error=old-style-cast -faligned-new -Wno-maybe-uninitialized -fno-omit-frame-pointer -fno-math-errno -fno-trapping-math -Werror=format -Wno-dangling-reference -Wno-error=dangling-reference -Wno-interference-size -Wno-stringop-overflow, LAPACK_INFO=nvpl, TORCH_VERSION=2.16.0, USE_CUDA=1, USE_CUDNN=ON, USE_CUSPARSELT=1, USE_GFLAGS=OFF, USE_GLOG=OFF, USE_GLOO=ON, USE_HIPSPARSELT=OFF, USE_MKLDNN=1, USE_MPI=OFF, USE_NCCL=ON, USE_NNPACK=OFF, USE_OPENMP=ON, USE_ROCM=OFF, USE_ROCM_KERNEL_ASSERT=OFF, USE_XCCL=OFF, USE_XPU=OFF, \n",
+  "variables": {},
+  "git_commit": "2b98b7ecfc56f9c3e36654644a0c9e365267d802",
+  "git_dirty": true,
+  "ci": true
+ },
+ "result": {
+  "unprofiled_total_s": [
+   66.60714095900002
+  ],
+  "repeats": 1,
+  "self_s": {
+   "outside": {
+    "other": 0.003644107999980649,
+    "data movement": 0.00033045500002870193,
+    "elementwise": 0.0002828919999733006,
+    "convolution": 7.892300000041723e-05
+   },
+   "text_encoder": {
+    "linear": 0.28686597599999997,
+    "attention": 0.01046624499999993,
+    "framework": 0.008220215000000025,
+    "activation": 0.007052138999999952,
+    "elementwise": 0.004666495999999891,
+    "data movement": 0.0032616370000000732,
+    "normalisation": 0.0024905750000003258,
+    "other": 0.0017707109999999225
+   },
+   "denoiser": {
+    "convolution": 19.33827557499996,
+    "linear": 9.747131865000009,
+    "attention": 7.513405766999902,
+    "activation": 0.4404916629999702,
+    "data movement": 0.3437874949999461,
+    "elementwise": 0.20592693400002224,
+    "framework": 0.11869823900001124,
+    "normalisation": 0.1080106930000067,
+    "other": 0.02162678900016905
+   },
+   "vae_decoder": {
+    "convolution": 26.32359433999995,
+    "data movement": 0.7960197090000214,
+    "activation": 0.5663267319999933,
+    "attention": 0.36260669199998674,
+    "normalisation": 0.13721087800006568,
+    "elementwise": 0.09050614100003988,
+    "linear": 0.0842488219999969,
+    "framework": 0.012102894000001252,
+    "other": 0.005899554999947545
+   }
+  },
+  "operators": {
+   "aten::mkldnn_convolution": {
+    "calls": 230.0,
+    "self_s": 45.65382795100002
+   },
+   "aten::_scaled_dot_product_flash_attention_for_cpu": {
+    "calls": 77.0,
+    "self_s": 7.882955866999947
+   },
+   "aten::addmm": {
+    "calls": 249.0,
+    "self_s": 7.819239329999992
+   },
+   "aten::mm": {
+    "calls": 195.0,
+    "self_s": 2.2948853490000505
+   },
+   "aten::copy_": {
+    "calls": 732.0,
+    "self_s": 1.099040744999924
+   },
+   "aten::silu": {
+    "calls": 165.0,
+    "self_s": 0.734375029999973
+   },
+   "aten::gelu": {
+    "calls": 32.0,
+    "self_s": 0.27244336499999044
+   },
+   "aten::native_group_norm": {
+    "calls": 152.0,
+    "self_s": 0.1906365639999925
+   },
+   "aten::add": {
+    "calls": 260.0,
+    "self_s": 0.14377943300001933
+   },
+   "aten::div": {
+    "calls": 132.0,
+    "self_s": 0.09676966500004336
+   },
+   "aten::mul": {
+    "calls": 75.0,
+    "self_s": 0.059989098000008664
+   },
+   "aten::native_layer_norm": {
+    "calls": 121.0,
+    "self_s": 0.054077860999985544
+   },
+   "aten::upsample_nearest2d": {
+    "calls": 9.0,
+    "self_s": 0.027408195000027308
+   },
+   "aten::empty": {
+    "calls": 1840.0,
+    "self_s": 0.014448953999985118
+   },
+   "aten::cat": {
+    "calls": 31.0,
+    "self_s": 0.012567739000011936
+   },
+   "aten::sigmoid": {
+    "calls": 12.0,
+    "self_s": 0.007052138999999952
+   },
+   "aten::linear": {
+    "calls": 444.0,
+    "self_s": 0.004121983999963073
+   },
+   "aten::_convolution": {
+    "calls": 232.0,
+    "self_s": 0.0038367759999726565
+   },
+   "aten::matmul": {
+    "calls": 195.0,
+    "self_s": 0.0022595479999358054
+   },
+   "aten::clone": {
+    "calls": 311.0,
+    "self_s": 0.002035996000066515
+   },
+   "aten::rsub": {
+    "calls": 11.0,
+    "self_s": 0.002012993999997408
+   },
+   "aten::_slow_conv2d_forward": {
+    "calls": 2.0,
+    "self_s": 0.0019152639999985696
+   },
+   "aten::transpose": {
+    "calls": 1218.0,
+    "self_s": 0.0018486379999913718
+   },
+   "aten::t": {
+    "calls": 444.0,
+    "self_s": 0.0017267310000318187
+   },
+   "aten::as_strided": {
+    "calls": 1753.0,
+    "self_s": 0.001705763999992978
+   },
+   "aten::group_norm": {
+    "calls": 152.0,
+    "self_s": 0.0015940980000667038
+   },
+   "aten::layer_norm": {
+    "calls": 121.0,
+    "self_s": 0.0014036230000278923
+   },
+   "aten::empty_strided": {
+    "calls": 240.0,
+    "self_s": 0.0013035780000214489
+   },
+   "aten::convolution": {
+    "calls": 232.0,
+    "self_s": 0.0012769279999831334
+   },
+   "aten::scaled_dot_product_attention": {
+    "calls": 77.0,
+    "self_s": 0.0012632890000046316
+   },
+   "aten::linspace": {
+    "calls": 2.0,
+    "self_s": 0.0011694110000000002
+   },
+   "aten::ones": {
+    "calls": 4.0,
+    "self_s": 0.0011544119999930265
+   },
+   "aten::as_strided_": {
+    "calls": 230.0,
+    "self_s": 0.0011117829999790407
+   },
+   "aten::conv2d": {
+    "calls": 232.0,
+    "self_s": 0.0010866069999478061
+   },
+   "aten::empty_like": {
+    "calls": 540.0,
+    "self_s": 0.0009708080000263566
+   },
+   "aten::_to_copy": {
+    "calls": 163.0,
+    "self_s": 0.0008358709999964598
+   },
+   "aten::view": {
+    "calls": 988.0,
+    "self_s": 0.0008309930000313107
+   },
+   "aten::reshape": {
+    "calls": 355.0,
+    "self_s": 0.0008127039999880566
+   },
+   "aten::contiguous": {
+    "calls": 311.0,
+    "self_s": 0.0007298309999690386
+   },
+   "aten::_unsafe_view": {
+    "calls": 396.0,
+    "self_s": 0.0006919630000278916
+   }
+  }
+ }
+}
