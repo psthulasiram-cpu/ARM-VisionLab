@@ -1,0 +1,104 @@
+"""Run experiments in fresh processes, interleaved in random order, and store every raw timing."""
+
+from __future__ import annotations
+
+import json
+import os
+import random
+import subprocess
+import sys
+import time
+import uuid
+from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from . import SCHEMA_VERSION, environment, hardware
+from .config import Experiment
+
+
+class WorkerError(RuntimeError):
+    """A replicate failed. Its error is reported, never skipped."""
+
+
+def evidence_class(exp: Experiment, hw: dict[str, Any], env: dict[str, Any]) -> str:
+    """What a result may be used to claim. Anything not 'measurement' stays out of the report."""
+    if exp.workload.source == "random-tiny":
+        return "pipeline-test"
+    if hw["platform_class"] == "not-arm":
+        return "not-arm"
+    if env["ci"]:
+        return "ci-smoke"
+    if env["git_commit"] is None or env["git_dirty"]:
+        return "uncommitted-code"
+    return "measurement"
+
+
+def schedule(experiments: Sequence[Experiment], order_seed: int) -> list[tuple[int, Experiment]]:
+    """Randomised blocks: each block runs every configuration once, in a new order.
+
+    Slow drift (temperature, background load) then spreads over all configurations instead of
+    falling on whichever one ran last.
+    """
+    rng = random.Random(order_seed)
+    plan: list[tuple[int, Experiment]] = []
+    for block in range(max(e.protocol.processes for e in experiments)):
+        due = [e for e in experiments if block < e.protocol.processes]
+        rng.shuffle(due)
+        plan += [(block, e) for e in due]
+    return plan
+
+
+def run_worker(exp: Experiment, timeout_s: float | None = None) -> dict[str, Any]:
+    env = {**os.environ, "OMP_NUM_THREADS": str(exp.runtime.threads)}
+    done = subprocess.run(
+        [sys.executable, "-m", "armvisionlab.worker"],
+        input=json.dumps(exp.to_dict()),
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=timeout_s,
+        check=False,
+    )
+    if done.returncode != 0:
+        raise WorkerError(f"{exp.name}: worker exited {done.returncode}\n{done.stderr[-3000:]}")
+    result: dict[str, Any] = json.loads(done.stdout)
+    if not all(run["finite"] for run in result["runs"]):
+        raise WorkerError(f"{exp.name}: the image contains NaN or infinity; timing discarded")
+    return result
+
+
+def run(
+    experiments: Sequence[Experiment],
+    out_dir: Path,
+    order_seed: int = 0,
+    log: Callable[[str], None] = print,
+) -> Path:
+    env = environment.collect()
+    run_id = f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}-{uuid.uuid4().hex[:6]}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / f"{run_id}.jsonl"
+    plan = schedule(experiments, order_seed)
+    with path.open("x", encoding="utf-8") as sink:
+        for position, (block, exp) in enumerate(plan):
+            hw = hardware.collect()  # each time: load and power state change during a session
+            result = run_worker(exp)
+            record = {
+                "schema_version": SCHEMA_VERSION,
+                "run_id": run_id,
+                "timestamp_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+                "evidence": evidence_class(exp, hw, env),
+                "order": {"seed": order_seed, "block": block, "position": position},
+                "config_hash": exp.config_hash,
+                "config": exp.to_dict(),
+                "hardware": hw,
+                "environment": env,
+                "result": result,
+            }
+            sink.write(json.dumps(record) + "\n")
+            sink.flush()  # an interrupted session keeps the replicates it finished
+            log(f"[{position + 1}/{len(plan)}] {exp.name} block {block}")
+            if exp.protocol.cooldown_s and position + 1 < len(plan):
+                time.sleep(exp.protocol.cooldown_s)
+    return path
