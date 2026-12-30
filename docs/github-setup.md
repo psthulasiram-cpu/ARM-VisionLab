@@ -16,18 +16,15 @@ gh auth login
 
 Choose GitHub.com, HTTPS, and "Login with a web browser". The credential goes into the macOS Keychain.
 
-## 3. Put your name on the commits
+## 3. Check the name on the commits
 
-The commits were made with a placeholder author. Your GitHub settings, under Emails, show a private `noreply` address you can use so your real one stays hidden.
+The first commits use the GitHub account `psthulasiram-cpu` and its private `noreply` address. Set the same identity on your Mac so later commits match:
 
 ```bash
-git config user.name "Your Name"
-git config user.email "ID+username@users.noreply.github.com"
-git rebase --root --exec 'git commit --amend --no-edit --reset-author'
+git config user.name "psthulasiram-cpu"
+git config user.email "361539195+psthulasiram-cpu@users.noreply.github.com"
 git log --format='%h %an <%ae> %s'
 ```
-
-Do this before the first push, because it rewrites history.
 
 ## 4. Check, then publish
 
