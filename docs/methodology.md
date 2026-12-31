@@ -44,6 +44,8 @@ In FP32, two mathematically equal versions of a model give nearly equal images. 
 
 So a difference between two INT8 images means nothing until it is compared with a control: the same program run with `--nudge 1e-6`, which scales the starting noise by one part in a million.
 
+A better test for INT8 is `avl error`. It records the inputs that a reference denoiser saw while making an image, gives the same inputs to every other version, and compares single outputs as a signal-to-noise ratio. Errors cannot feed into the next step, so the numbers are repeatable.
+
 ## Memory
 
 | Field | Meaning |

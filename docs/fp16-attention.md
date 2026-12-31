@@ -28,7 +28,7 @@ One more change applies to every version without a guard. The scale factor now g
 - **Speed:** 512x512, four unguided steps, five processes per version in random order, two threads.
 - **Where the time goes:** profiled calls at one, two and four threads.
 - **Image size:** profiled calls at 256, 384, 512 and 768 pixels.
-- **Accuracy per call:** every version gets the exact inputs that the FP32 denoiser saw while making an image, and single outputs are compared. This avoids the problem that INT8 images drift for no real reason. Four prompts, five of 25 guided steps each.
+- **Accuracy per call:** every version gets the exact inputs that the FP32 denoiser saw while making an image, and single outputs are compared. This avoids the problem that INT8 images drift for no real reason. Four prompts, five of 25 guided steps each. The predictions below are about one guidance branch at a time. Mixing the two branches with a guidance scale of 7.5 magnifies every error, for every version, and that figure is reported too.
 - **Images:** 25 guided steps for the same four prompts, with the nudge control from the earlier page.
 
 ## Predictions
