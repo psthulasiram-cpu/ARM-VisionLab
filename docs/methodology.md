@@ -4,9 +4,11 @@
 
 **Warm-up.** The first run is slower: memory pages are touched for the first time and kernels are set up. It is timed and stored separately, not mixed in.
 
-**Replication.** Repeats inside one process share a memory layout and thread placement, so they agree with each other more than they should. Starting a new process gives an independent look. `tests/test_stats.py` demonstrates the consequence: on simulated data, treating repeats as independent gives 95% intervals that miss the truth far more than 5% of the time.
+**Replication.** Repeats inside one process share a memory layout and thread placement, so they agree with each other more than they should. Starting a new process gives an independent look. In the same way, processes in one session share a machine and a time of day. `tests/test_stats.py` demonstrates the consequence: on simulated data, treating repeats or sessions as independent gives 95% intervals that miss the truth far more than 5% of the time.
 
-**Two-level bootstrap.** To get an interval, the code resamples processes, then repeats within each one, and recomputes the median 5,000 times. The middle 95% of those medians is the interval. Below five processes the summary warns that the interval is not trustworthy.
+**Bootstrap over levels.** To get an interval, the code resamples sessions, then processes within each session, then repeats within each process, and recomputes the median 5,000 times. The middle 95% of those medians is the interval. The summary warns when there are fewer than five processes, or two to four sessions. With a single session, the interval describes only that machine on that occasion.
+
+**Comparisons inside a session.** `avl compare` takes the ratio within each session and then the median over sessions, so a slow machine or a warm day affects both sides equally. It refuses two versions that were never measured in the same session.
 
 **Randomised blocks.** Running all of A and then all of B lets a warming laptop make B look slow. Each block instead runs every configuration once, in a new order.
 
@@ -63,7 +65,7 @@ On Linux the code reads `VmHWM`, not `getrusage().ru_maxrss`, because the latter
 
 ## Known limits
 
-- `hardware.id` identifies a type of machine, not one machine. Cloud sessions on equal machines share it, so use `run_id` to keep them apart.
+- `hardware.id` identifies a type of machine, not one machine: equal cloud machines share it. `run_id` tells sessions apart.
 - GitHub's Arm runners are sometimes a Neoverse N2 and sometimes a V3, and the type cannot be chosen. Check the CPU on every record.
 - macOS has no supported way to pin threads to performance cores.
 - Speedup intervals resample each configuration separately and ignore block pairing. That usually makes them wider, not narrower.

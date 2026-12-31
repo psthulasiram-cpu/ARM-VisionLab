@@ -32,7 +32,7 @@ Plans, predictions, results and mistakes: [the INT8 puzzle](docs/int8-puzzle.md)
 - Peak arithmetic and memory rates of the CPU, to judge kernels against (`avl ceilings`)
 - Single images with a sensitivity control (`avl generate`)
 - Every replicate in a fresh process, with configurations interleaved in random order
-- Medians with 95% intervals from a two-level bootstrap
+- Medians with 95% intervals that resample sessions, then processes, then repeats
 - A record of CPU features, power state, software versions, git commit and every raw timing
 - An evidence label on every record, so test runs cannot be mistaken for results
 
@@ -80,7 +80,7 @@ The first run downloads several gigabytes, and the download is not part of the t
 | `not-arm` | Any other architecture | No |
 | `random-weights` | Weights are not a trained model | No |
 
-Each record also carries a `platform_class`: `apple-silicon` or `arm-linux`. The two are never pooled, and `avl compare` refuses speedups across machines.
+Each record also carries a `platform_class`: `apple-silicon` or `arm-linux`. The two are never pooled, and `avl compare` refuses speedups across machines or sessions.
 
 ## Layout
 
@@ -100,7 +100,7 @@ src/armvisionlab/
   workloads/         models under test
   worker.py          one process replicate
   runner.py          ordering, isolation and storage
-  stats.py           two-level bootstrap
+  stats.py           medians and bootstrap intervals over nested levels
   report.py          summaries and comparisons
 docs/                methodology, GitHub setup and experiment log
 results/raw/         local scratch output, not committed

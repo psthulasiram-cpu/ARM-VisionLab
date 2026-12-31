@@ -18,8 +18,20 @@ def _show(data: Any) -> None:
 def _select(records: list[report.Record], name: str) -> list[report.Record]:
     groups = report.group(r for r in records if r["config"]["name"] == name)
     if len(groups) != 1:
-        raise report.ReportError(f"expected one group of runs named {name!r}, found {len(groups)}")
+        cpus = sorted({g[0]["hardware"]["cpu"] for g in groups.values()})
+        hint = f"; choose one of these with --cpu: {', '.join(cpus)}" if len(cpus) > 1 else ""
+        raise report.ReportError(
+            f"expected one group of runs named {name!r}, found {len(groups)}{hint}"
+        )
     return next(iter(groups.values()))
+
+
+def _read(args: argparse.Namespace) -> list[report.Record]:
+    records = report.read(args.results)
+    kept = [r for r in records if args.cpu in (None, r["hardware"]["cpu"])]
+    if not kept:
+        raise report.ReportError(f"no runs from a {args.cpu!r} in these files")
+    return kept
 
 
 def _load(path: Path, args: argparse.Namespace) -> config.Experiment:
@@ -62,6 +74,8 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("results", nargs="+", type=Path)
     p.add_argument("--baseline", required=True)
     p.add_argument("--candidate", required=True)
+    for name in ("summarise", "compare"):
+        sub.choices[name].add_argument("--cpu", help='only runs from this CPU, "Neoverse N2" say')
     p = sub.add_parser("resolve-revision", help="print the current commit of a Hugging Face model")
     p.add_argument("model_id")
     for name in ("validate", "run", "count", "profile", "generate", "error"):
@@ -105,9 +119,9 @@ def _dispatch(args: argparse.Namespace) -> None:
         else:
             print(runner.run(experiments, args.out, args.order_seed))
     elif args.command == "summarise":
-        _show([report.summarise(g) for g in report.group(report.read(args.results)).values()])
+        _show([report.summarise(g) for g in report.group(_read(args)).values()])
     elif args.command == "compare":
-        records = report.read(args.results)
+        records = _read(args)
         _show(report.compare(_select(records, args.baseline), _select(records, args.candidate)))
     else:
         from huggingface_hub import model_info

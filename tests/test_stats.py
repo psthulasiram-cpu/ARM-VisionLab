@@ -22,8 +22,24 @@ def test_uneven_groups_are_supported():
 
 
 def test_speedup_direction():
-    est = stats.speedup([[2.0, 2.0]] * 5, [[1.0, 1.0]] * 5)
+    est = stats.speedup([[[2.0, 2.0]] * 5], [[[1.0, 1.0]] * 5])
     assert (est.value, est.low, est.high) == (2.0, 2.0, 2.0)
+
+
+def test_speedup_is_taken_inside_each_session():
+    """Machines that differ by a factor of three do not blur a speedup that all of them show."""
+    machines = (1.0, 2.0, 3.0, 1.5, 2.5)
+    baseline = [[[2.0 * m]] * 5 for m in machines]
+    candidate = [[[1.0 * m]] * 5 for m in machines]
+    est = stats.speedup(baseline, candidate)
+    assert (est.value, est.low, est.high) == pytest.approx((2.0, 2.0, 2.0))
+    with pytest.raises(ValueError, match="zip"):
+        stats.speedup(baseline, candidate[:-1])
+
+
+def test_one_session_gives_the_same_interval_as_its_processes_alone():
+    processes = simulate(np.random.default_rng(3))
+    assert stats.latency([processes]) == stats.latency(processes)
 
 
 def test_interval_covers_the_truth_about_as_often_as_it_claims():
@@ -46,6 +62,22 @@ def test_pooling_repeats_would_be_overconfident():
         est = stats.latency(flat, draws=400, seed=i)
         hits += est.low <= 1.0 <= est.high
     assert hits / trials < 0.85
+
+
+def test_pooling_sessions_would_be_overconfident():
+    """Six machines x five processes are not thirty independent processes."""
+    rng = np.random.default_rng(4)
+    trials = 300
+    hits = {"nested": 0, "pooled": 0}
+    for i in range(trials):
+        machines = simulate(rng, processes=6, between=0.02, within=0.01)
+        sessions = [[[x] for x in machine] for machine in machines]
+        pooled = [process for session in sessions for process in session]
+        for name, data in (("nested", sessions), ("pooled", pooled)):
+            est = stats.latency(data, draws=400, seed=i)
+            hits[name] += est.low <= 1.0 <= est.high
+    assert hits["nested"] / trials >= 0.88
+    assert hits["pooled"] / trials < 0.80
 
 
 def test_drift():
