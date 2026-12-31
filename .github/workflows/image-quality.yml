@@ -30,6 +30,13 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - run: uv sync --locked --group backends --group quality
+      - name: Look up and pin the scoring models (dry run only)
+        run: |
+          for pair in PICKSCORE:yuvalkirstain/PickScore_v1 LAION:laion/CLIP-ViT-H-14-laion2B-s32B-b79K OPENAI:openai/clip-vit-large-patch14; do
+            sha=$(uv run avl resolve-revision "${pair#*:}"); echo "PIN ${pair%%:*} $sha"
+            sed -i "s/${pair%%:*}_REVISION/$sha/" src/armvisionlab/quality.py
+          done
+          uv run python -c "from huggingface_hub import model_info as m; [print('CARD', n, (m(n).card_data or {}).get('license'), [(s.rfilename, s.size) for s in m(n, files_metadata=True).siblings if s.rfilename.endswith(('.safetensors','.bin'))]) for n in ('yuvalkirstain/PickScore_v1','laion/CLIP-ViT-H-14-laion2B-s32B-b79K','openai/clip-vit-large-patch14')]"
       - run: |
           if [[ $PART == timing* ]]; then threads=2; else threads=4; fi
           scripts/image_quality.sh "$PART" "$threads"
