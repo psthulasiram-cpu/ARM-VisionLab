@@ -80,6 +80,8 @@ Written before the main run, from a model with two parts. Quality grows with ste
 5. **The model.** At least three of the four measured intervals contain the predicted value.
 6. **Change is not damage.** With 25 steps, the mix's pictures move at least three times as far from the original as BF16's (LPIPS), although prediction 2 holds.
 
+**The rival expectation.** Sanyal and Chinchali's tests point the other way for longer times. For the two models they tried with 10 FP16 steps against 15 with 8-bit activations, PickScore preferred FP16, by 0.09 and 0.10. My model cannot produce such a crossover, because the pilot saw no cost of INT8. If the mix is worse at 61 s or 89 s, they were right and the model is wrong. (Added while the main run was under way, before any of its results were seen.)
+
 ## Decision rule
 
 - **At each time,** the mix is the better choice if its 95% interval lies above zero, and BF16 with fewer steps if it lies below. If zero is inside, BF16 is preferred, because it needs no compiling.
