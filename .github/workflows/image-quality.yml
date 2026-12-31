@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         # Rows of the prompt file. The pilot's rows are not used again.
-        part: ${{ fromJSON(github.ref_name == 'quality/pilot' && '["1-4", "5-8", "9-12", "13-16", "17-20", "21-24"]' || '["1-2"]') }}
+        part: ${{ fromJSON(github.ref_name == 'quality/pilot' && '["1-4", "5-8", "9-12", "13-16", "17-20", "21-24"]' || '["2"]') }}
     name: ${{ matrix.part }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 350
