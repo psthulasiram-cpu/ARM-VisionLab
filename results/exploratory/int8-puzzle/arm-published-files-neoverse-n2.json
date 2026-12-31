@@ -1,0 +1,567 @@
+{
+ "kind": "published-file-profile",
+ "evidence": "ci-smoke",
+ "timestamp_utc": "2026-12-31T01:00:34+00:00",
+ "what": "Arm's published Tiny-SD ExecuTorch files, run unchanged. One denoiser call, 512x512.",
+ "source": {
+  "repository": "Arm/tiny-sd-int8-xnnpack-executorch-vivo-x300",
+  "revision": "1e2f5ae2adaac5deeca1ae953cbd53cfaad39c63",
+  "files": {
+   "fp32": "tiny-sd_vivo-x300_executorch_original.pte",
+   "int8": "tiny-sd_vivo-x300_executorch_optimized.pte"
+  }
+ },
+ "code": {
+  "script": "scripts/probe/arm_published_tinysd.py",
+  "commit": "f81e161fc876a93c3fff55d97b46e69253e381f7",
+  "workflow_run": 52875086356
+ },
+ "runtime": {
+  "executorch": "1.7.0",
+  "threads": 2
+ },
+ "hardware": {
+  "id": "b232c2359263",
+  "platform_class": "arm-linux",
+  "machine": "aarch64",
+  "cpu": "Neoverse N2",
+  "core_types": {
+   "Neoverse N2": 2
+  },
+  "features": [
+   "bf16",
+   "dotprod",
+   "fp16",
+   "i8mm",
+   "sve",
+   "sve2"
+  ],
+  "logical_cpus": 2,
+  "memory_bytes": 8290050048,
+  "virtualisation": "microsoft",
+  "power": {
+   "governor": null
+  },
+  "load_1m": 1.484375
+ },
+ "instructions": {
+  "fp32": {
+   "text_encoder": {
+    "DELEGATE XnnpackBackend": 97,
+    "aten::expand_copy": 49,
+    "aten::native_layer_norm": 25,
+    "aten::scalar_tensor": 24,
+    "aten::where": 24,
+    "aten::mul": 24,
+    "aten::logical_not": 24,
+    "aten::eq": 12,
+    "aten::full_like": 12,
+    "aten::any": 12,
+    "aten::unsqueeze_copy": 6,
+    "aten::arange": 2,
+    "aten::add": 2,
+    "aten::embedding": 2,
+    "aten::alias_copy": 1,
+    "aten::le": 1
+   },
+   "unet": {
+    "DELEGATE XnnpackBackend": 585,
+    "aten::expand_copy": 73,
+    "aten::mul": 36,
+    "aten::logical_not": 36,
+    "aten::native_group_norm": 28,
+    "aten::native_layer_norm": 27,
+    "aten::unsqueeze_copy": 20,
+    "aten::eq": 18,
+    "aten::any": 18,
+    "aten::full_like": 18,
+    "aten::where": 18,
+    "aten::split_with_sizes_copy": 9,
+    "dim_order_ops::_to_dim_order_copy": 3,
+    "aten::upsample_nearest2d": 2,
+    "aten::arange": 1,
+    "aten::cat": 1
+   },
+   "vae_decoder": {
+    "DELEGATE XnnpackBackend": 42,
+    "aten::native_group_norm": 30,
+    "dim_order_ops::_to_dim_order_copy": 4,
+    "aten::expand_copy": 4,
+    "aten::upsample_nearest2d": 3,
+    "aten::mul": 2,
+    "aten::logical_not": 2,
+    "aten::eq": 1,
+    "aten::any": 1,
+    "aten::full_like": 1,
+    "aten::where": 1
+   }
+  },
+  "int8": {
+   "text_encoder": {
+    "DELEGATE XnnpackBackend": 97,
+    "aten::expand_copy": 49,
+    "aten::native_layer_norm": 25,
+    "aten::scalar_tensor": 24,
+    "aten::where": 24,
+    "aten::mul": 24,
+    "aten::logical_not": 24,
+    "aten::eq": 12,
+    "aten::full_like": 12,
+    "aten::any": 12,
+    "aten::unsqueeze_copy": 6,
+    "aten::arange": 2,
+    "aten::add": 2,
+    "aten::embedding": 2,
+    "aten::alias_copy": 1,
+    "aten::le": 1
+   },
+   "unet": {
+    "DELEGATE XnnpackBackend": 550,
+    "aten::expand_copy": 73,
+    "aten::mul": 36,
+    "aten::logical_not": 36,
+    "aten::native_group_norm": 28,
+    "aten::native_layer_norm": 27,
+    "aten::unsqueeze_copy": 20,
+    "aten::eq": 18,
+    "aten::any": 18,
+    "aten::full_like": 18,
+    "aten::where": 18,
+    "aten::split_with_sizes_copy": 9,
+    "dim_order_ops::_to_dim_order_copy": 2,
+    "aten::upsample_nearest2d": 2,
+    "aten::arange": 1,
+    "aten::cat": 1
+   },
+   "vae_decoder": {
+    "DELEGATE XnnpackBackend": 42,
+    "aten::native_group_norm": 30,
+    "dim_order_ops::_to_dim_order_copy": 4,
+    "aten::expand_copy": 4,
+    "aten::upsample_nearest2d": 3,
+    "aten::mul": 2,
+    "aten::logical_not": 2,
+    "aten::eq": 1,
+    "aten::any": 1,
+    "aten::full_like": 1,
+    "aten::where": 1
+   }
+  }
+ },
+ "timings": {
+  "fp32": {
+   "threads": 2,
+   "seconds": {
+    "unet": {
+     "warmup": 6.9498,
+     "runs": [
+      6.7074,
+      6.7371,
+      6.7046,
+      6.7308
+     ],
+     "finite": true
+    },
+    "vae_decoder": {
+     "warmup": 28.0045,
+     "runs": [
+      27.6677
+     ],
+     "finite": true
+    },
+    "text_encoder": {
+     "warmup": 0.2069,
+     "runs": [
+      0.1515,
+      0.1495,
+      0.151
+     ],
+     "finite": true
+    }
+   },
+   "peak_rss_gb": 4.460643768310547
+  },
+  "int8": {
+   "threads": 2,
+   "seconds": {
+    "unet": {
+     "warmup": 3.5053,
+     "runs": [
+      3.5165,
+      3.5277,
+      3.5093,
+      3.5123
+     ],
+     "finite": true
+    },
+    "vae_decoder": {
+     "warmup": 27.9868,
+     "runs": [
+      28.0274
+     ],
+     "finite": true
+    },
+    "text_encoder": {
+     "warmup": 0.1948,
+     "runs": [
+      0.1636,
+      0.1498,
+      0.1503
+     ],
+     "finite": true
+    }
+   },
+   "peak_rss_gb": 3.5762672424316406
+  }
+ },
+ "denoiser_events_ms": {
+  "fp32": {
+   "native_call_arange.start_out": [
+    1,
+    0.003056
+   ],
+   "OPERATOR_CALL": [
+    308,
+    1484.6613239999997
+   ],
+   "native_call__to_dim_order_copy.out": [
+    3,
+    0.006448
+   ],
+   "Transpose (ND, X32) #1": [
+    194,
+    40.05899999999019
+   ],
+   "Convolution (NHWC, F32) IGEMM #1": [
+    24,
+    2392.557000000006
+   ],
+   "Transpose (ND, X32) #2": [
+    50,
+    14.962999999999738
+   ],
+   "DELEGATE_CALL": [
+    585,
+    5222.188975000001
+   ],
+   "native_call_expand_copy.out": [
+    73,
+    97.02178099999998
+   ],
+   "Fully Connected (NC, F32) GEMM #1": [
+    127,
+    1624.203999999996
+   ],
+   "Multiply (ND) #1": [
+    41,
+    6.049000000004526
+   ],
+   "native_call_unsqueeze_copy.out": [
+    20,
+    0.013920000000000004
+   ],
+   "native_call_native_group_norm.out": [
+    28,
+    44.528733
+   ],
+   "Divide (ND) #1": [
+    28,
+    4.857000000007247
+   ],
+   "Sigmoid (NC) #1": [
+    29,
+    14.793000000003303
+   ],
+   "Exp (NC) #1": [
+    1,
+    0.0
+   ],
+   "native_call_mul.Scalar_out": [
+    36,
+    2.671274
+   ],
+   "Sine (NC) #1": [
+    1,
+    0.0
+   ],
+   "Cosine (NC) #1": [
+    1,
+    0.0
+   ],
+   "Copy (NC, X32) #1": [
+    70,
+    6.317000000002736
+   ],
+   "Slice (ND, X32) #1": [
+    2,
+    0.0
+   ],
+   "Add (ND) #1": [
+    54,
+    5.981999999992695
+   ],
+   "native_call_native_layer_norm.out": [
+    27,
+    7.905684
+   ],
+   "Batch Matrix Multiply (NC, F32) GEMM #1": [
+    36,
+    783.7729999999938
+   ],
+   "native_call_eq.Scalar_out": [
+    18,
+    439.11138000000005
+   ],
+   "Softmax (NC, F32) #1": [
+    18,
+    307.69900000000416
+   ],
+   "native_call_logical_not.out": [
+    36,
+    82.84638100000001
+   ],
+   "native_call_any.out": [
+    18,
+    86.51451499999999
+   ],
+   "native_call_full_like.out": [
+    18,
+    36.319463999999996
+   ],
+   "native_call_where.self_out": [
+    18,
+    668.9880400000001
+   ],
+   "native_call_split_with_sizes_copy.out": [
+    9,
+    15.293522000000001
+   ],
+   "GELU (NC) #1": [
+    9,
+    17.63800000000083
+   ],
+   "native_call_cat.out": [
+    1,
+    0.078178
+   ],
+   "native_call_upsample_nearest2d.vec_out": [
+    2,
+    2.932696
+   ],
+   "Method::execute": [
+    1,
+    6707.534574
+   ]
+  },
+  "int8": {
+   "native_call_arange.start_out": [
+    1,
+    0.002968
+   ],
+   "OPERATOR_CALL": [
+    307,
+    1509.8157090000009
+   ],
+   "native_call__to_dim_order_copy.out": [
+    2,
+    0.00552
+   ],
+   "Transpose (ND, X32) #1": [
+    194,
+    37.63799999999992
+   ],
+   "Convert (NC, F32, QD8) #1": [
+    24,
+    7.7739999999994325
+   ],
+   "Convolution (NHWC, QD8, F32, QC8W) IGEMM #1": [
+    24,
+    578.0429999999988
+   ],
+   "Transpose (ND, X32) #2": [
+    50,
+    12.763000000001739
+   ],
+   "DELEGATE_CALL": [
+    550,
+    2030.013928
+   ],
+   "native_call_expand_copy.out": [
+    73,
+    98.76873800000001
+   ],
+   "Fully Connected (NC, QP8, F32, QC8W) GEMM #1": [
+    92,
+    225.0189999999984
+   ],
+   "Fully Connected (NC, QP8, F32, QC8W) GEMM #2": [
+    10,
+    11.902000000000953
+   ],
+   "Fully Connected (NC, QP8, F32, QC8W) GEMM #3": [
+    10,
+    11.907000000000153
+   ],
+   "Fully Connected (NC, QP8, F32, QC8W) GEMM #4": [
+    1,
+    0.16700000000037107
+   ],
+   "Fully Connected (NC, QP8, F32, QC8W) GEMM #5": [
+    1,
+    0.2569999999996071
+   ],
+   "Fully Connected (NC, QP8, F32, QC8W) GEMM #6": [
+    1,
+    0.2580000000007203
+   ],
+   "Fully Connected (NC, QP8, F32, QC8W) GEMM #7": [
+    1,
+    0.2929999999996653
+   ],
+   "Fully Connected (NC, QP8, F32, QC8W) GEMM #8": [
+    1,
+    0.25600000000031287
+   ],
+   "Fully Connected (NC, QP8, F32, QC8W) GEMM #9": [
+    1,
+    0.24499999999989086
+   ],
+   "Fully Connected (NC, QP8, F32, QC8W) GEMM #10": [
+    1,
+    0.2510000000002037
+   ],
+   "Fully Connected (NC, QP8, F32, QC8W) GEMM #11": [
+    1,
+    0.14699999999993452
+   ],
+   "Fully Connected (NC, QP8, F32, QC8W) GEMM #12": [
+    1,
+    0.1529999999993379
+   ],
+   "Fully Connected (NC, QP8, F32, QC8W) GEMM #13": [
+    1,
+    0.15900000000056025
+   ],
+   "Fully Connected (NC, QP8, F32, QC8W) GEMM #14": [
+    1,
+    0.15099999999983993
+   ],
+   "Fully Connected (NC, QP8, F32, QC8W) GEMM #15": [
+    1,
+    0.08399999999983265
+   ],
+   "Fully Connected (NC, QP8, F32, QC8W) GEMM #16": [
+    1,
+    0.08500000000003638
+   ],
+   "Fully Connected (NC, QP8, F32, QC8W) GEMM #17": [
+    1,
+    0.08399999999983265
+   ],
+   "Fully Connected (NC, QP8, F32, QC8W) GEMM #18": [
+    1,
+    0.08399999999983265
+   ],
+   "Multiply (ND) #1": [
+    41,
+    5.8200000000024374
+   ],
+   "native_call_unsqueeze_copy.out": [
+    20,
+    0.011944000000000003
+   ],
+   "native_call_native_group_norm.out": [
+    28,
+    44.17699600000001
+   ],
+   "Divide (ND) #1": [
+    28,
+    4.965000000001055
+   ],
+   "Sigmoid (NC) #1": [
+    29,
+    14.352999999999156
+   ],
+   "Exp (NC) #1": [
+    1,
+    0.0
+   ],
+   "native_call_mul.Scalar_out": [
+    36,
+    2.6499919999999997
+   ],
+   "Sine (NC) #1": [
+    1,
+    0.0
+   ],
+   "Cosine (NC) #1": [
+    1,
+    0.0
+   ],
+   "Copy (NC, X32) #1": [
+    70,
+    6.138000000004467
+   ],
+   "Slice (ND, X32) #1": [
+    2,
+    0.0
+   ],
+   "Add (ND) #1": [
+    54,
+    5.397999999999229
+   ],
+   "native_call_native_layer_norm.out": [
+    27,
+    7.755975999999999
+   ],
+   "Batch Matrix Multiply (NC, F32) GEMM #1": [
+    36,
+    785.3759999999947
+   ],
+   "native_call_eq.Scalar_out": [
+    18,
+    463.658868
+   ],
+   "Softmax (NC, F32) #1": [
+    18,
+    299.904999999997
+   ],
+   "native_call_logical_not.out": [
+    36,
+    83.385552
+   ],
+   "native_call_any.out": [
+    18,
+    87.04666399999999
+   ],
+   "native_call_full_like.out": [
+    18,
+    36.123521
+   ],
+   "native_call_where.self_out": [
+    18,
+    669.109754
+   ],
+   "native_call_split_with_sizes_copy.out": [
+    9,
+    13.634494999999998
+   ],
+   "GELU (NC) #1": [
+    9,
+    17.608000000001084
+   ],
+   "native_call_cat.out": [
+    1,
+    0.076762
+   ],
+   "native_call_upsample_nearest2d.vec_out": [
+    2,
+    3.0005379999999997
+   ],
+   "Method::execute": [
+    1,
+    3540.444592
+   ]
+  }
+ }
+}

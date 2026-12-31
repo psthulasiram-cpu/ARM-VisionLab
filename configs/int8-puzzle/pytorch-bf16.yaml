@@ -1,0 +1,22 @@
+# PyTorch, BF16
+# One of six versions of the same model, to be run together: see docs/int8-puzzle.md
+name: pytorch-bf16
+seed: 0
+workload:
+  source: pretrained
+  model_id: segmind/tiny-sd
+  revision: cad0bd7495fa6c4bcca01b19a723dc91627fe84f
+  height: 512
+  width: 512
+  steps: 4            # four timed denoiser calls per run
+  guidance_scale: 1.0 # off, so each step is one call on a batch of one, as in Arm's files
+  scheduler: dpmpp-2m
+  prompt: a small kitchen with a low ceiling
+runtime:
+  threads: 2          # change with: --set runtime.threads=N
+  backend: pytorch-eager
+  dtype: bfloat16
+protocol:
+  processes: 3
+  warmup: 1
+  repeats: 1
