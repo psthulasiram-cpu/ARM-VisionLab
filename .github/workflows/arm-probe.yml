@@ -24,7 +24,7 @@ jobs:
       - run: uv pip install -q executorch==1.7.0
       - run: df -h . && free -g && uv run --no-dev --no-sync avl hardware
       - run: |
-          L=$(find .venv -name '_portable_lib*.so' | head -1); ls -la "$L"
-          echo "KleidiAI symbols: $(strings "$L" | grep -c 'kai_')"
-          echo "I8MM symbols: $(strings "$L" | grep -c 'i8mm')"
+          for lib in $(find .venv -path '*executorch/lib/*.so'); do
+            echo "$(basename "$lib") KleidiAI $(strings "$lib" | grep -c 'kai_' || true) I8MM $(strings "$lib" | grep -c 'i8mm' || true)"
+          done
       - run: uv run --no-dev --no-sync python scripts/probe/arm_published_tinysd.py
