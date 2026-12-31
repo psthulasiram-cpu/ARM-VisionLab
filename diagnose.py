@@ -25,5 +25,5 @@ base=config.load("configs/int8-puzzle/executorch-fp32-guard.yaml")
 for threads in (2,4):
     torch.set_num_threads(threads)
     look(f"mini 64 t{threads}", config.override(config.load("configs/smoke-executorch-int8.yaml"),["runtime.dtype=float32",f"runtime.threads={threads}"]))
-    look(f"random tiny-sd 256 t{threads}", config.override(base,["workload.source=random-tiny-sd","workload.height=256","workload.width=256",f"seed={threads}"]))
+    look(f"random tiny-sd 256 t{threads}", __import__("dataclasses").replace(config.override(base,["workload.source=random-tiny-sd","workload.height=256","workload.width=256"]),seed=threads))
 look("pretrained 256", config.override(base,["workload.height=256","workload.width=256"]))
