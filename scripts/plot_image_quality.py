@@ -1,10 +1,11 @@
 """Draw the figure of docs/image-quality.md from its records.
 
-Usage: uv run --group plots scripts/plot_image_quality.py SCORES.jsonl OUT.png
+Usage: uv run --group plots scripts/plot_image_quality.py SCORES.jsonl PREDICTIONS.json OUT.png
 """
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -71,12 +72,16 @@ def draw_time(ax: Any, found: dict[str, Gallery]) -> None:
     ax.legend(loc="lower right")
 
 
-def draw_pairs(ax: Any, found: dict[str, Gallery]) -> None:
+def draw_pairs(ax: Any, found: dict[str, Gallery], predicted: dict[str, float]) -> None:
     labels = []
     for row, (baseline, candidate) in enumerate(EQUAL_TIME.items()):
         e = contrast(found, baseline, candidate, "pickscore")
         ax.plot([e.low, e.high], [row, row], color="black", linewidth=1.4)
-        ax.plot(e.value, row, color="black", marker="D", markersize=5)
+        measured = {"label": "measured"} if row == 0 else {}
+        ax.plot(e.value, row, color="black", marker="D", markersize=5, linestyle="none", **measured)
+        guess = {"label": "predicted"} if row == 0 else {}
+        look = {"marker": "o", "markersize": 6.5, "markerfacecolor": "white", "linestyle": "none"}
+        ax.plot(predicted[baseline], row + 0.24, color="black", **look, **guess)
         steps = f"{parts(candidate)[1]} against {parts(baseline)[1]} steps"
         labels.append(f"{seconds(candidate):.0f} s: {steps}")
     ax.axvline(0, color="black", linewidth=1)
@@ -87,6 +92,7 @@ def draw_pairs(ax: Any, found: dict[str, Gallery]) -> None:
     ax.grid(axis="x", color="#DDDDDD", linewidth=0.6)
     ax.set_axisbelow(True)
     ax.set_xlabel("PickScore, mix minus BF16\n(right of 0 = the mix is better)")
+    ax.legend(loc="lower right", handletextpad=0.2, borderaxespad=0)
 
 
 def draw_change(ax: Any, found: dict[str, Gallery]) -> None:
@@ -110,7 +116,7 @@ def draw_change(ax: Any, found: dict[str, Gallery]) -> None:
     ax.set_ylabel("PickScore, minus the original's")
 
 
-def draw(found: dict[str, Gallery]) -> Any:
+def draw(found: dict[str, Gallery], predicted: dict[str, float]) -> Any:
     plt.rcParams.update(
         {"font.size": 9, "axes.labelsize": 9, "xtick.labelsize": 8.5, "ytick.labelsize": 8.5}
         | {"axes.titlesize": 10, "axes.titlelocation": "left", "legend.fontsize": 9}
@@ -120,14 +126,15 @@ def draw(found: dict[str, Gallery]) -> Any:
     grid = fig.add_gridspec(2, 2, height_ratios=(1.15, 1))
     top = fig.add_subplot(grid[0, :])
     draw_time(top, found)
-    draw_pairs(fig.add_subplot(grid[1, 0]), found)
+    draw_pairs(fig.add_subplot(grid[1, 0]), found, predicted)
     draw_change(fig.add_subplot(grid[1, 1]), found)
     return fig
 
 
 def main() -> None:
-    scores, out = map(Path, sys.argv[1:3])
-    draw(load([scores])).savefig(out, dpi=200)
+    scores, predictions, out = map(Path, sys.argv[1:4])
+    predicted = json.loads(predictions.read_text())["equal_time"]
+    draw(load([scores]), predicted).savefig(out, dpi=200)
 
 
 if __name__ == "__main__":

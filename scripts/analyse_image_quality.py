@@ -1,6 +1,7 @@
 """Compare the versions of docs/image-quality.md, prompt by prompt.
 
 Usage: uv run scripts/analyse_image_quality.py SCORES.jsonl ... [PREDICTIONS.json]
+   or: uv run scripts/analyse_image_quality.py --times TIMINGS.jsonl ...
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from armvisionlab import stats
+from armvisionlab import report, stats
 
 ORIGINAL, MIX = "fp32-25", "mix-25"
 # The mix makes four steps in the time that BF16 needs for three.
@@ -93,7 +94,28 @@ def advantage(galleries: dict[str, Gallery], baseline: str) -> list[float]:
     return [m - b for m, b in zip(mix, bf16, strict=True)]
 
 
+def show_times(paths: Sequence[Path]) -> None:
+    """Whether the pairs that should take equal time do, on each type of CPU."""
+    records = report.read(paths)
+    for cpu in sorted({r["hardware"]["cpu"] for r in records}):
+        here = [r for r in records if r["hardware"]["cpu"] == cpu]
+        print(f"{cpu}, {len({r['run_id'] for r in here})} machine(s): median seconds per image")
+        for pair in EQUAL_TIME.items():
+            bf16, mix = (
+                report.nested([r for r in here if r["config"]["name"] == n], lambda x: x["total_s"])
+                for n in pair
+            )
+            e = stats.speedup(mix, bf16)
+            print(
+                f"  {pair[0]} {stats.centre(bf16):6.1f}   {pair[1]} {stats.centre(mix):6.1f}"
+                f"   mix over BF16 {e.value:.3f} [{e.low:.3f}, {e.high:.3f}]"
+            )
+
+
 def main() -> None:
+    if sys.argv[1] == "--times":
+        show_times([Path(a) for a in sys.argv[2:]])
+        return
     paths = [Path(a) for a in sys.argv[1:]]
     predictions = [json.loads(p.read_text()) for p in paths if p.suffix == ".json"]
     galleries = load([p for p in paths if p.suffix != ".json"])
