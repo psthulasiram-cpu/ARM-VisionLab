@@ -11,6 +11,7 @@ import json
 import math
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
+from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -87,15 +88,29 @@ def psnr_db(a: Tensor, b: Tensor) -> float | None:
     return 10 * math.log10(255**2 / error) if error else None
 
 
+@cache
+def _lpips_network() -> Any:
+    import torch
+    from torchmetrics.functional.image import lpips as library
+
+    network = library._NoTrainLpips(net="alex", pretrained=False)
+    # TorchMetrics cannot load its own small weights file with a recent PyTorch, which refuses the
+    # file's old format. The file comes with the package, so loading it is as safe as its code.
+    path = Path(library.__file__).with_name("lpips_models") / "alex.pth"
+    weights = torch.load(path, map_location="cpu", weights_only=False)
+    unused = network.load_state_dict(weights, strict=False).unexpected_keys
+    if unused or len(weights) != len(network.lins):
+        raise QualityError("the LPIPS weights do not fit the network")
+    return network.eval()
+
+
 def lpips(a: Tensor, b: Tensor) -> list[float]:
     """Learned perceptual distance (Zhang et al., 2018) between pairs of 8-bit images."""
-    from torchmetrics.functional.image import learned_perceptual_image_patch_similarity
+    import torch
 
-    x, y = (t.float() / 127.5 - 1 for t in (a, b))
-    distance: Tensor = learned_perceptual_image_patch_similarity(
-        x, y, net_type="alex", reduction="none"
-    )
-    return [float(d) for d in distance.reshape(-1)]
+    with torch.inference_mode():
+        x, y = (t.float() / 127.5 - 1 for t in (a, b))
+        return [float(d) for d in _lpips_network()(x, y).reshape(-1)]
 
 
 def _load(folder: Path) -> tuple[Record, Tensor]:
