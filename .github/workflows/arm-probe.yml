@@ -21,29 +21,43 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The runner's CPU varies, so a push repeats the timings on several machines.
+        # The runner's CPU varies and cannot be chosen. A push tries often enough to get WANTED_CPU.
         part: >-
           ${{ fromJSON(inputs.experiment == 'int8_puzzle'
           && '["timing", "sizes", "images"]'
           || inputs.experiment == 'fp16_attention'
           && '["timing", "sizes", "prompt-1", "prompt-2", "prompt-3", "prompt-4"]'
-          || '["timing-1", "timing-2", "timing-3", "timing-4"]') }}
+          || '["kernels-1", "kernels-2", "kernels-3", "kernels-4", "kernels-5", "kernels-6",
+          "kernels-7", "kernels-8", "kernels-9", "kernels-10", "kernels-11", "kernels-12"]') }}
     name: ${{ inputs.experiment || 'fp16_attention' }} (${{ matrix.part }})
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 150
     env:
       SCRIPT: ${{ inputs.experiment || 'fp16_attention' }}
       PART: ${{ matrix.part }}
+      # Part number from /proc/cpuinfo: 0xd84 is Neoverse V3, 0xd49 is Neoverse N2. Empty is any.
+      WANTED_CPU: ${{ github.event_name == 'push' && '0xd84' || '' }}
       UV_NO_SYNC: "1"
       HF_HUB_DISABLE_PROGRESS_BARS: "1"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Look at the CPU
+        id: cpu
+        run: |
+          grep -m1 "CPU part" /proc/cpuinfo
+          if [ -z "$WANTED_CPU" ] || grep -q "CPU part.*$WANTED_CPU" /proc/cpuinfo; then
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.cpu.outputs.go
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-      - run: uv sync --locked --group backends
-      - run: scripts/"$SCRIPT".sh "$PART" 2
-      - if: ${{ !cancelled() }}
+      - if: steps.cpu.outputs.go
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - if: steps.cpu.outputs.go
+        run: uv sync --locked --group backends
+      - if: steps.cpu.outputs.go
+        run: scripts/"$SCRIPT".sh "$PART" 2
+      - if: ${{ !cancelled() && steps.cpu.outputs.go }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: ${{ env.SCRIPT }}-${{ matrix.part }}
@@ -51,5 +65,5 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       # The log holds a copy, for places that can read logs but not download files.
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && steps.cpu.outputs.go }}
         run: tar -C results -cz raw | base64 -w 1000 | sed 's/^/RESULT /'

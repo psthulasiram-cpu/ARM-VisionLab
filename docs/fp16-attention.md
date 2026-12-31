@@ -53,7 +53,7 @@ A time counts as wrong if it is more than 15% out, or 25% at sizes other than 51
 
 ### One addition to this plan
 
-GitHub assigned two kinds of CPU to the first run on 31 December 2026. The size sweep and prompts 1 and 2 ran on a Neoverse N2, but the repeated timings and prompts 3 and 4 ran on a Neoverse V3. The predictions are for the N2. So the repeated timings are run again: four jobs, each on whichever CPU it gets, with all versions from both pages and with `avl ceilings`. Nothing is pooled across CPU types.
+GitHub assigned two kinds of CPU to the first run on 31 December 2026. The size sweep and prompts 1 and 2 ran on a Neoverse N2, but the repeated timings and prompts 3 and 4 ran on a Neoverse V3. The predictions are for the N2. So the repeated timings are run again: four jobs, each on whichever CPU it gets, with all versions from both pages and with `avl ceilings`. Nothing is pooled across CPU types. All four got an N2, so a third run made twelve short attempts to get a V3, each stopping at once on any other CPU.
 
 The V3 was no faster than the N2 in that first run, although it is Arm's larger design. The second run therefore tests a guess, written down here first: **the V3's measured peak is at least 1.5 times the N2's, and the kernels use a much smaller share of it.** If the peaks are equal instead, the limit is the virtual machine and not the software.
 

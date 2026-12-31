@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # One part of the experiment in docs/fp16-attention.md.
-# Usage: scripts/fp16_attention.sh timing|sizes|prompt-1..prompt-4 THREADS [OUTPUT_FOLDER]
+# Usage: scripts/fp16_attention.sh timing|kernels|sizes|prompt-1..prompt-4 THREADS [OUTPUT_FOLDER]
 set -euo pipefail
 
-part=${1:?timing, sizes or prompt-N} threads=${2:?thread count} out=${3:-results/raw/fp16-attention}
+part=${1:?timing, kernels, sizes or prompt-N} threads=${2:?thread count} out=${3:-results/raw/fp16-attention}
 old=configs/int8-puzzle new=configs/fp16-attention
 int8_fp32=$old/executorch-int8-plain.yaml
 int8_fp16=$new/executorch-int8-fp16-attention.yaml
@@ -24,9 +24,11 @@ profile() { # CONFIG SIZE THREADS
 }
 
 case $part in
-  timing*) # timing-1, timing-2 and so on repeat the same work, for example on several machines
+  timing* | kernels*) # timing-1, timing-2 and so on repeat the same work on several machines
     avl ceilings --threads 1 "$threads" $((2 * threads)) > "$out/ceilings.json"
-    avl run $old/*.yaml "$int8_fp16" "$mix" --out "$out" --set runtime.threads="$threads"
+    if [[ $part == timing* ]]; then # "kernels" leaves out the repeated timings
+      avl run $old/*.yaml "$int8_fp16" "$mix" --out "$out" --set runtime.threads="$threads"
+    fi
     for config in $old/*.yaml "$int8_fp16"; do profile "$config" 512 "$threads"; done
     ;;
   sizes)
