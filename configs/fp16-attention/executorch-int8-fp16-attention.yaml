@@ -1,0 +1,24 @@
+# ExecuTorch, INT8 layers with attention in FP16
+# Run together with versions from configs/int8-puzzle: see docs/fp16-attention.md
+name: executorch-int8-fp16-attention
+seed: 0
+workload:
+  source: pretrained
+  model_id: segmind/tiny-sd
+  revision: cad0bd7495fa6c4bcca01b19a723dc91627fe84f
+  height: 512
+  width: 512
+  steps: 4            # four timed denoiser calls per run
+  guidance_scale: 1.0 # off, so each step is one call on a batch of one
+  scheduler: dpmpp-2m
+  prompt: a small kitchen with a low ceiling
+runtime:
+  threads: 2          # change with: --set runtime.threads=N
+  backend: executorch
+  dtype: int8
+  softmax_guard: false
+  attention_dtype: float16
+protocol:
+  processes: 5
+  warmup: 1
+  repeats: 1

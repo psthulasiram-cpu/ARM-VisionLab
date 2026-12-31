@@ -44,7 +44,8 @@ class LatentDiffusion:
         self.seed = exp.seed
         compiled = exp.runtime.backend == "executorch"
         # With a compiled denoiser, `dtype` describes the denoiser alone.
-        self.dtype = torch.float32 if compiled else DTYPES[exp.runtime.dtype]
+        name = (exp.runtime.pytorch_dtype or "float32") if compiled else exp.runtime.dtype
+        self.dtype = DTYPES[name]
         self.text_encoder = self._load("text_encoder")
         self.vae = self._load("vae")
         self.unet = None if compiled else self._load("denoiser")
@@ -106,13 +107,12 @@ class LatentDiffusion:
     def _denoise(self, noisy: torch.Tensor, t: torch.Tensor, context: torch.Tensor) -> Any:
         if self.program is None:
             assert self.unet is not None
-            return self.unet(
-                noisy.to(self.dtype), t, encoder_hidden_states=context, return_dict=False
-            )[0]
+            noisy, context = noisy.to(self.dtype), context.to(self.dtype)
+            return self.unet(noisy, t, encoder_hidden_states=context, return_dict=False)[0]
         # A compiled denoiser takes one guidance branch at a time. Doing both at once would
         # double its largest buffers, the attention matrices.
         size = self.spec.batch_size
-        branches = zip(torch.split(noisy, size), torch.split(context, size), strict=True)
+        branches = zip(torch.split(noisy, size), torch.split(context.float(), size), strict=True)
         return torch.cat([self.program(x, t, c) for x, c in branches])
 
     @torch.inference_mode()

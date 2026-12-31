@@ -52,6 +52,10 @@ def _parser() -> argparse.ArgumentParser:
         default=0.0,
         help="scale the starting noise by 1 + this, as a control",
     )
+    p = sub.add_parser("error", help="single-call error of denoisers against a reference")
+    p.add_argument("reference", type=Path)
+    p.add_argument("candidates", nargs="+", type=Path)
+    p.add_argument("--every", type=int, default=1, help="compare every n-th step")
     p = sub.add_parser("summarise", help="summarise result files")
     p.add_argument("results", nargs="+", type=Path)
     p = sub.add_parser("compare", help="speedup of one named config over another")
@@ -60,7 +64,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--candidate", required=True)
     p = sub.add_parser("resolve-revision", help="print the current commit of a Hugging Face model")
     p.add_argument("model_id")
-    for name in ("validate", "run", "count", "profile", "generate"):
+    for name in ("validate", "run", "count", "profile", "generate", "error"):
         sub.choices[name].add_argument(
             "--set", nargs="+", metavar="SECTION.KEY=VALUE", help="change values in the config"
         )
@@ -85,6 +89,9 @@ def _dispatch(args: argparse.Namespace) -> None:
     elif args.command == "generate":
         record = runner.run_generate(_load(args.config, args), args.out, args.nudge)
         _show({"image": str(args.out), "evidence": record["evidence"], **record["result"]})
+    elif args.command == "error":
+        candidates = [_load(path, args) for path in args.candidates]
+        _show(runner.run_error(_load(args.reference, args), candidates, args.every))
     elif args.command in ("validate", "run"):
         experiments = [_load(path, args) for path in args.configs]
         if args.command == "run" and args.threads:

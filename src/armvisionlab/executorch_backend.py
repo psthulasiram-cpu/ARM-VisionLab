@@ -28,6 +28,7 @@ from .config import ConfigError, Experiment
 from .workloads import architecture
 
 MODELS = Path("models")  # not committed: see .gitignore
+RECIPE = 2  # raise this when programs are exported differently, so old files are not reused
 # What PyTorch adds around softmax, so that a fully masked row gives zeros and not NaN.
 GUARD = ("eq", "logical_not", "any", "full_like", "where")
 
@@ -41,11 +42,13 @@ def program_path(exp: Experiment) -> Path:
     """Where this denoiser's program lives. Anything that changes the program changes the name."""
     w, r = exp.workload, exp.runtime
     identity = {
+        "recipe": RECIPE,
         "model": [w.source, w.model_id, w.revision],
         "seed": exp.seed if w.source != "pretrained" else None,
         "shape": [w.batch_size, w.height, w.width],
         "precision": r.dtype,
         "softmax_guard": r.softmax_guard,
+        "attention_dtype": r.attention_dtype,
         "versions": {p: version(p) for p in ("executorch", "torch", "torchao", "diffusers")},
     }
     digest = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:12]
@@ -64,8 +67,11 @@ class _Denoiser(torch.nn.Module):
 
 
 @contextlib.contextmanager
-def plain_softmax() -> Iterator[None]:
-    """Within this block, attention without a mask uses an ordinary softmax.
+def plain_softmax(dtype: torch.dtype = torch.float32) -> Iterator[None]:
+    """Within this block, attention without a mask uses an ordinary softmax, computed in `dtype`.
+
+    The scale goes on the queries, not on the scores. The scores are far larger, so scaling them
+    costs more, and in FP16 they could overflow before they were scaled.
 
     ExecuTorch builds its own attention patterns while lowering, so this must wrap the export of
     the model and nothing else.
@@ -77,7 +83,9 @@ def plain_softmax() -> Iterator[None]:
         scale = options.pop("scale", None) or 1 / math.sqrt(q.shape[-1])
         if attn_mask is not None or any(options.values()):
             return original(q, k, v, attn_mask=attn_mask, scale=scale, **options)
-        return torch.softmax(q @ k.transpose(-2, -1) * scale, dim=-1) @ v
+        q, k, v = (x if x.dtype == dtype else x.to(dtype) for x in (q * scale, k, v))
+        out = torch.softmax(q @ k.transpose(-2, -1), dim=-1) @ v
+        return out if out.dtype == torch.float32 else out.to(torch.float32)
 
     functional.scaled_dot_product_attention = attention
     try:
@@ -124,7 +132,9 @@ def _lower(module: torch.nn.Module, example: tuple[torch.Tensor, ...], runtime: 
 
     partitioners = [XnnpackPartitioner()]
     with torch.no_grad():
-        with contextlib.nullcontext() if runtime.softmax_guard else plain_softmax():
+        half = runtime.attention_dtype == "float16"
+        plain = plain_softmax(torch.float16 if half else torch.float32)
+        with contextlib.nullcontext() if runtime.softmax_guard else plain:
             exported = torch.export.export(module, example)
         if runtime.dtype == "int8":
             # Arm's published recipe: symmetric per-channel weights, activation ranges found

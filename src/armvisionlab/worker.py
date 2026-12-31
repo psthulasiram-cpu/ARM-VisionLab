@@ -94,11 +94,21 @@ def generate(exp: config.Experiment, image: str, nudge: float) -> dict[str, Any]
     }
 
 
+def error(exp: config.Experiment, candidates: list[dict[str, Any]], every: int) -> dict[str, Any]:
+    import torch
+
+    from . import fidelity
+
+    torch.set_num_threads(exp.runtime.threads)
+    return fidelity.compare(exp, [config.from_dict(c) for c in candidates], every)
+
+
 JOBS: dict[str, Callable[..., dict[str, Any]]] = {
     "measure": measure,
     "profile": profile,
     "compile": compile_denoiser,
     "generate": generate,
+    "error": error,
 }
 
 

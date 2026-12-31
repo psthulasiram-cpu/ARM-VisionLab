@@ -4,6 +4,12 @@ name: Arm probe
 
 on:
   workflow_dispatch:
+    inputs:
+      experiment:
+        description: Which experiment to run
+        type: choice
+        options: [fp16_attention, int8_puzzle]
+        default: fp16_attention
   push:
     branches: ["probe/**"]
 
@@ -11,14 +17,20 @@ permissions:
   contents: read
 
 jobs:
-  int8-puzzle:
+  experiment:
     strategy:
       fail-fast: false
       matrix:
-        part: [timing, sizes, images]
+        part: >-
+          ${{ fromJSON(inputs.experiment == 'int8_puzzle'
+          && '["timing", "sizes", "images"]'
+          || '["timing", "sizes", "prompt-1", "prompt-2", "prompt-3", "prompt-4"]') }}
+    name: ${{ inputs.experiment || 'fp16_attention' }} (${{ matrix.part }})
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 150
     env:
+      SCRIPT: ${{ inputs.experiment || 'fp16_attention' }}
+      PART: ${{ matrix.part }}
       UV_NO_SYNC: "1"
       HF_HUB_DISABLE_PROGRESS_BARS: "1"
     steps:
@@ -27,14 +39,14 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - run: uv sync --locked --group backends
-      - run: scripts/int8_puzzle.sh ${{ matrix.part }} 2
+      - run: scripts/"$SCRIPT".sh "$PART" 2
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: int8-puzzle-${{ matrix.part }}
-          path: results/raw/int8-puzzle/
+          name: ${{ env.SCRIPT }}-${{ matrix.part }}
+          path: results/raw/
           if-no-files-found: error
           retention-days: 30
       # The log holds a copy, for places that can read logs but not download files.
       - if: ${{ !cancelled() }}
-        run: tar -C results/raw -cz int8-puzzle | base64 -w 1000 | sed 's/^/RESULT /'
+        run: tar -C results -cz raw | base64 -w 1000 | sed 's/^/RESULT /'

@@ -18,7 +18,8 @@ import yaml
 SOURCES = ("random-mini", "random-sd15", "random-tiny-sd", "pretrained")
 SCHEDULERS = ("ddim", "euler", "dpmpp-2m")
 # Precisions each backend supports. With "executorch" only the denoiser is compiled, and "int8"
-# means dynamic INT8 for its convolutions and linear layers. Everything else stays in FP32.
+# means dynamic INT8 for its convolutions and linear layers. Everything else stays in FP32 unless
+# `attention_dtype` or `pytorch_dtype` says otherwise.
 BACKENDS = {"pytorch-eager": ("float32", "bfloat16"), "executorch": ("float32", "int8")}
 _COMMIT = re.compile(r"[0-9a-f]{40}")
 
@@ -49,6 +50,11 @@ class Runtime:
     # ExecuTorch only. True exports attention as PyTorch defines it, with a check for fully
     # masked rows. False uses an ordinary softmax, which gives the same result without a mask.
     softmax_guard: bool | None = None
+    # ExecuTorch only, and None means FP32. "float16" runs attention alone in FP16.
+    attention_dtype: str | None = None
+    # ExecuTorch only, and None means FP32. Precision of the text encoder and VAE decoder, which
+    # stay in PyTorch.
+    pytorch_dtype: str | None = None
 
 
 @dataclass(frozen=True)
@@ -144,9 +150,18 @@ def from_dict(data: Any) -> Experiment:
     _one_of(w.scheduler, SCHEDULERS, "workload.scheduler")
     _one_of(r.backend, tuple(BACKENDS), "runtime.backend")
     _one_of(r.dtype, BACKENDS[r.backend], f"runtime.dtype with {r.backend}")
+    compiled = r.backend == "executorch"
     _require(
-        (r.softmax_guard is not None) == (r.backend == "executorch"),
+        (r.softmax_guard is not None) == compiled,
         "runtime.softmax_guard: set true or false with executorch, and leave it out otherwise",
+    )
+    _require(
+        r.attention_dtype is None or (r.attention_dtype == "float16" and r.softmax_guard is False),
+        "runtime.attention_dtype: only float16, and only with softmax_guard: false",
+    )
+    _require(
+        r.pytorch_dtype is None or (r.pytorch_dtype == "bfloat16" and compiled),
+        "runtime.pytorch_dtype: only bfloat16, and only with executorch",
     )
     _require(w.height % 8 == 0 and w.width % 8 == 0, "workload: height and width must divide by 8")
     _require(min(w.height, w.width) >= 64, "workload: height and width must be at least 64")

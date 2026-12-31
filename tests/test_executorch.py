@@ -3,7 +3,8 @@ from pathlib import Path
 import pytest
 import torch
 
-from armvisionlab import config, executorch_backend
+from armvisionlab import config, executorch_backend, fidelity, runner
+from armvisionlab.fidelity import signal_to_noise_db
 from armvisionlab.workloads import architecture
 from armvisionlab.workloads.latent_diffusion import LatentDiffusion
 
@@ -31,6 +32,8 @@ def programs(tmp_path_factory):
             for guard in (True, False):
                 exp = experiment(dtype=dtype, softmax_guard=guard)
                 found[dtype, guard] = (exp, executorch_backend.compile_denoiser(exp))
+            exp = experiment(dtype=dtype, softmax_guard=False, attention_dtype="float16")
+            found[dtype, "half"] = (exp, executorch_backend.compile_denoiser(exp))
         yield found
 
 
@@ -38,14 +41,48 @@ def image(exp):
     return LatentDiffusion(exp).generate().image
 
 
-def signal_to_noise_db(reference, other):
-    return 10 * torch.log10(reference.pow(2).mean() / (reference - other).pow(2).mean())
-
-
 def test_the_guard_is_exported_only_when_asked(programs):
     for (_, guard), (_, compiled) in programs.items():
         outside = compiled["instructions"]["forward"]
-        assert all((op in outside) == guard for op in executorch_backend.GUARD)
+        assert all((op in outside) == (guard is True) for op in executorch_backend.GUARD)
+
+
+def test_only_attention_runs_in_fp16_and_nothing_falls_out_of_xnnpack(programs):
+    for dtype in ("float32", "int8"):
+        exp, compiled = programs[dtype, "half"]
+        assert compiled["instructions"] == programs[dtype, False][1]["instructions"]
+        half = {op for op in executorch_backend.profile(exp)["operators"] if "F16" in op}
+        assert half and all(
+            op.startswith(("Batch Matrix Multiply", "Softmax", "Convert")) for op in half
+        )
+
+
+def test_single_call_errors_are_ranked_as_expected(programs):
+    data = pytorch().to_dict()
+    data["workload"].update(guidance_scale=7.5)
+    reference = config.from_dict(data)
+    names = {("float32", False): "full", ("float32", "half"): "half", ("int8", False): "int8"}
+    names["int8", "half"] = "int8-half"
+    data["runtime"]["dtype"] = "bfloat16"
+    candidates = [reference, config.from_dict(data | {"name": "bf16"})]
+    for key, name in names.items():
+        changed = programs[key][0].to_dict() | {"name": name, "workload": data["workload"]}
+        candidates.append(config.from_dict(changed))
+    found = fidelity.compare(reference, candidates, every=2)
+    assert found["steps_compared"] == [0, 2]
+    guided = {n: v["median_db"]["guided"] for n, v in found["versions"].items()}
+    assert guided[reference.name] is None  # identical
+    assert guided["full"] > guided["half"] > guided["int8"] + 10
+    assert guided["int8"] < guided["bf16"] < guided["full"]
+    assert abs(guided["int8"] - guided["int8-half"]) < 3  # INT8's own error dominates
+
+
+def test_parts_left_in_pytorch_can_use_bf16(programs):
+    data = programs["float32", False][0].to_dict()
+    data["runtime"]["pytorch_dtype"] = "bfloat16"
+    model = LatentDiffusion(config.from_dict(data))
+    assert next(model.vae.parameters()).dtype == torch.bfloat16
+    assert signal_to_noise_db(image(pytorch()), model.generate().image) > 20
 
 
 def call(exp):
@@ -94,7 +131,7 @@ def test_int8_is_close_and_really_quantised(programs):
 
 def test_an_identical_program_is_reused_and_a_different_one_is_not(programs):
     paths = {executorch_backend.program_path(exp) for exp, _ in programs.values()}
-    assert len(paths) == 4
+    assert len(paths) == 6
     exp = programs["int8", False][0]
     assert executorch_backend.program_path(exp.with_threads(1)) in paths
 
@@ -137,3 +174,9 @@ def test_tiny_sd_has_the_parameter_count_arm_publishes():
     data["workload"].update(source="random-tiny-sd", height=512, width=512)
     parts = architecture.build_on_meta(config.from_dict(data).workload)
     assert sum(p.numel() for p in parts.denoiser.parameters()) == 323_384_964
+
+
+def test_error_check_refuses_versions_that_do_different_work():
+    other = config.override(experiment(), ["workload.steps=9"])
+    with pytest.raises(config.ConfigError, match="same work"):
+        runner.run_error(pytorch(), [other], every=1)

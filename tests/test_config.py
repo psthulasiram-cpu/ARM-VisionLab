@@ -49,6 +49,8 @@ def test_shipped_configs_are_valid(path):
         ("runtime", {"backend": "executorch", "dtype": "int8"}, "softmax_guard"),
         ("runtime", {"softmax_guard": True}, "softmax_guard"),
         ("runtime", {"softmax_guard": 1}, "expected bool"),
+        ("runtime", {"attention_dtype": "float16"}, "softmax_guard: false"),
+        ("runtime", {"pytorch_dtype": "bfloat16"}, "only with executorch"),
         ("workload", {"height": 65}, "divide by 8"),
         ("workload", {"steps": 0}, "must be >= 1"),
         ("protocol", {"repeats": 0}, "must be >= 1"),

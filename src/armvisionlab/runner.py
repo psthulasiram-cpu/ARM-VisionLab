@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from . import SCHEMA_VERSION, environment, hardware
-from .config import Experiment
+from .config import ConfigError, Experiment
 
 
 class WorkerError(RuntimeError):
@@ -108,6 +108,22 @@ def run_generate(exp: Experiment, image: Path, nudge: float = 0.0) -> dict[str, 
     record["result"] = _start("generate", exp, image=str(image), nudge=nudge)
     image.with_suffix(".json").write_text(json.dumps(record, indent=2) + "\n")
     return record
+
+
+def run_error(
+    reference: Experiment, candidates: Sequence[Experiment], every: int
+) -> dict[str, Any]:
+    """Single-call error of each candidate's denoiser on the reference's own inputs."""
+    for exp in candidates:
+        if exp.workload != reference.workload or exp.seed != reference.seed:
+            raise ConfigError(f"{exp.name}: must do the same work as {reference.name}")
+    compiled = {exp.name: prepare(exp) for exp in candidates}
+    options = {"candidates": [exp.to_dict() for exp in candidates], "every": every}
+    return {
+        **_session_record("denoiser-error", reference),
+        "compiled": compiled,
+        "result": _start("error", reference, **options),
+    }
 
 
 def run(
