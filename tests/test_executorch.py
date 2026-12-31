@@ -136,12 +136,20 @@ def test_an_identical_program_is_reused_and_a_different_one_is_not(programs):
     assert executorch_backend.program_path(exp.with_threads(1)) in paths
 
 
-def test_profile_accounts_for_the_whole_call(programs):
-    result = executorch_backend.profile(programs["int8", True][0])
-    parts = result["self_s"]["denoiser"]
+def test_profile_accounts_for_every_layer(programs):
+    # Names and counts, not shares of time: a call lasts about 1 ms here, too short to time well.
+    exp = programs["int8", True][0]
+    result = executorch_backend.profile(exp)
+    parts, operators = result["self_s"]["denoiser"], result["operators"]
     assert {"convolution", "linear", "attention", "softmax guard", "normalisation"} <= set(parts)
-    assert parts.get("other", 0) < 0.02 * sum(parts.values())
-    assert 0 <= parts["framework"] < 0.6 * sum(parts.values())
+    assert parts["framework"] >= 0
+    groups = {op: executorch_backend.category(op) for op in operators}
+    small = ("Slice", "Depth To Space", "Exp", "Sine", "Cosine", "native_call_arange")
+    assert [op for op, g in groups.items() if g == "other" and not op.startswith(small)] == []
+    modules = architecture.load(exp.workload, exp.seed, "denoiser").modules()
+    layers = [m for m in modules if isinstance(m, torch.nn.Conv2d | torch.nn.Linear)]
+    timed = [op for op, g in groups.items() if g in ("convolution", "linear")]
+    assert sum(operators[op]["calls"] for op in timed) == len(layers)
 
 
 def test_enclosing_events_are_not_counted_twice():
