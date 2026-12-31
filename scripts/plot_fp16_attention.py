@@ -90,6 +90,11 @@ def load(folder: Path) -> dict[str, Any]:
     return {"profiles": profiles, "images": images, "errors": errors, "predicted": predicted}
 
 
+def _label(ax: Any, x: float, row: int, text: str) -> None:
+    clear = {"facecolor": "white", "edgecolor": "none", "pad": 1}  # no grid line through the text
+    ax.text(x, row, text, va="center", fontweight="bold", bbox=clear)
+
+
 def _rows(ax: Any, labels: Any) -> None:
     ax.set_yticks(range(len(labels)), labels)
     ax.tick_params(axis="y", length=0)
@@ -108,7 +113,7 @@ def draw_calls(ax: Any, profiles: dict[tuple[str, int], dict[str, float]]) -> No
                 row, seconds, left=left, color=colour, hatch=hatch, edgecolor="white", label=label
             )
             left += seconds
-        ax.text(left + 0.05, row, f"{left:.1f} s", va="center", fontweight="bold")
+        _label(ax, left + 0.05, row, f"{left:.1f} s")
     _rows(ax, CALLS.values())
     ax.set_xlim(0, 4.1)
     ax.set_xlabel("Seconds per denoiser call")
@@ -158,9 +163,7 @@ def draw_images(ax: Any, images: dict[str, dict[str, list[float]]]) -> None:
         labels = ("Denoiser", "Decoder and text encoder") if row == 0 else (None, None)
         ax.barh(row, denoiser, color="#4D4D4D", edgecolor="white", label=labels[0])
         ax.barh(row, rest, left=denoiser, color="#C4C4C4", edgecolor="white", label=labels[1])
-        ax.text(
-            denoiser + rest + 0.5, row, f"{denoiser + rest:.0f} s", va="center", fontweight="bold"
-        )
+        _label(ax, denoiser + rest + 0.5, row, f"{denoiser + rest:.0f} s")
     _rows(ax, IMAGES.values())
     ax.set_xlim(0, 48)
     ax.set_xlabel("Seconds per four-step image")
