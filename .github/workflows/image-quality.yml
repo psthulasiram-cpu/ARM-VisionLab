@@ -1,0 +1,46 @@
+# Makes and scores the images of docs/image-quality.md on GitHub's Arm Linux machines, when a
+# quality/ branch is pushed. How busy a machine is cannot change an image, so the scores count as
+# results. The timings made here stay exploratory.
+name: Image quality
+
+on:
+  push:
+    branches: ["quality/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Rows of the prompt file. The pilot's rows are not used again.
+        part: ${{ fromJSON(github.ref_name == 'quality/pilot' && '["1-4", "5-8", "9-12", "13-16", "17-20", "21-24"]' || '["1-2"]') }}
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 350
+    env:
+      PART: ${{ matrix.part }}
+      UV_NO_SYNC: "1"
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - run: uv sync --locked --group backends --group quality
+      - run: |
+          if [[ $PART == timing* ]]; then threads=2; else threads=4; fi
+          scripts/image_quality.sh "$PART" "$threads"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: image-quality-${{ matrix.part }}
+          path: results/raw/
+          if-no-files-found: error
+          retention-days: 30
+      # The log holds a copy without the full-size images, for places that can read logs but not
+      # download files.
+      - if: ${{ !cancelled() }}
+        run: tar -C results --exclude='*.png' -cz raw | base64 -w 1000 | sed 's/^/RESULT /'

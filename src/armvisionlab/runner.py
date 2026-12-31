@@ -22,13 +22,18 @@ class WorkerError(RuntimeError):
     """A replicate failed. Its error is reported, never skipped."""
 
 
-def evidence_class(exp: Experiment, hw: dict[str, Any], env: dict[str, Any]) -> str:
-    """What a result may be used to claim. Anything not 'measurement' stays out of the report."""
+def evidence_class(
+    exp: Experiment, hw: dict[str, Any], env: dict[str, Any], timed: bool = True
+) -> str:
+    """What a result may be used to claim. Anything not 'measurement' stays out of the report.
+
+    Load on a shared test machine disturbs timings. It cannot change what an image looks like.
+    """
     if exp.workload.source != "pretrained":
         return "random-weights"
     if hw["platform_class"] == "not-arm":
         return "not-arm"
-    if env["ci"]:
+    if env["ci"] and timed:
         return "ci-smoke"
     if env["git_commit"] is None or env["git_dirty"]:
         return "uncommitted-code"
@@ -83,13 +88,13 @@ def run_worker(exp: Experiment) -> dict[str, Any]:
     return result
 
 
-def _session_record(kind: str, exp: Experiment) -> dict[str, Any]:
+def _session_record(kind: str, exp: Experiment, timed: bool = True) -> dict[str, Any]:
     env, hw = environment.collect(), hardware.collect()
     return {
         "schema_version": SCHEMA_VERSION,
         "kind": kind,
         "timestamp_utc": datetime.now(UTC).isoformat(timespec="seconds"),
-        "evidence": evidence_class(exp, hw, env),
+        "evidence": evidence_class(exp, hw, env, timed),
         "config_hash": exp.config_hash,
         "config": exp.to_dict(),
         "hardware": hw,
@@ -107,6 +112,20 @@ def run_generate(exp: Experiment, image: Path, nudge: float = 0.0) -> dict[str, 
     record = _session_record("image", exp)
     record["result"] = _start("generate", exp, image=str(image), nudge=nudge)
     image.with_suffix(".json").write_text(json.dumps(record, indent=2) + "\n")
+    return record
+
+
+def run_gallery(
+    exp: Experiment, prompts: Sequence[tuple[int, str]], folder: Path, nudge: float = 0.0
+) -> dict[str, Any]:
+    """One image per prompt, saved in a folder with a record of how they were made."""
+    if exp.workload.batch_size != 1:
+        raise ConfigError(f"{exp.name}: a gallery needs batch_size 1")
+    folder.mkdir(parents=True)  # an existing folder may hold another version's images
+    record = _session_record("gallery", exp, timed=False)
+    options = {"prompts": list(prompts), "folder": str(folder), "nudge": nudge}
+    record["result"] = _start("gallery", exp, **options)
+    (folder / "record.json").write_text(json.dumps(record, indent=2) + "\n")
     return record
 
 

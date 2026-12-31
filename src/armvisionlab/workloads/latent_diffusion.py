@@ -54,17 +54,16 @@ class LatentDiffusion:
             from ..executorch_backend import Program, program_path
 
             self.program = Program(program_path(exp), exp.runtime.threads)
-        self._prepare_prompt()
+        self._read_settings()
+        self.use(self.spec.prompt, exp.seed)
 
     def _load(self, name: str) -> Any:
         return architecture.load(self.spec, self.seed, name).to(device="cpu", dtype=self.dtype)
 
-    def _prepare_prompt(self) -> None:
+    def _read_settings(self) -> None:
         self._scheduler_config: dict[str, Any] = dict(NOISE_SCHEDULE)
+        self._tokenizer: Any = None
         if self.spec.source != "pretrained":
-            gen = torch.Generator().manual_seed(self.seed)
-            self._prompt_ids = torch.randint(0, 1000, (1, 77), generator=gen)
-            self._empty_ids = torch.zeros_like(self._prompt_ids)
             return
 
         from diffusers import DDIMScheduler
@@ -72,23 +71,27 @@ class LatentDiffusion:
 
         pinned: dict[str, Any] = {"revision": self.spec.revision}
         model = self.spec.model_id
-        tokenizer = CLIPTokenizer.from_pretrained(model, subfolder="tokenizer", **pinned)
+        self._tokenizer = CLIPTokenizer.from_pretrained(model, subfolder="tokenizer", **pinned)
         # Read through DDIM only to get the settings: each scheduler takes the ones it knows.
         self._scheduler_config = dict(
             DDIMScheduler.load_config(model, subfolder="scheduler", **pinned)
         )
 
-        def encode(text: str) -> torch.Tensor:
-            ids: torch.Tensor = tokenizer(
-                text,
-                padding="max_length",
-                max_length=tokenizer.model_max_length,
-                truncation=True,
-                return_tensors="pt",
-            ).input_ids
-            return ids
-
-        self._prompt_ids, self._empty_ids = encode(self.spec.prompt), encode("")
+    def use(self, prompt: str, seed: int) -> None:
+        """Switch to this prompt and starting noise, without loading the model again."""
+        self.seed = seed
+        if self._tokenizer is None:  # random weights: the prompt is random as well
+            gen = torch.Generator().manual_seed(seed)
+            self._prompt_ids = torch.randint(0, 1000, (1, 77), generator=gen)
+            self._empty_ids = torch.zeros_like(self._prompt_ids)
+            return
+        self._prompt_ids, self._empty_ids = self._tokenizer(
+            [prompt, ""],
+            padding="max_length",
+            max_length=self._tokenizer.model_max_length,
+            truncation=True,
+            return_tensors="pt",
+        ).input_ids.split(1)
 
     def _scheduler(self) -> Any:
         import diffusers

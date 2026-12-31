@@ -64,6 +64,16 @@ def _parser() -> argparse.ArgumentParser:
         default=0.0,
         help="scale the starting noise by 1 + this, as a control",
     )
+    p = sub.add_parser("gallery", help="one image per prompt, to judge quality with")
+    p.add_argument("config", type=Path)
+    p.add_argument("--prompts", type=Path, required=True, help="a file with a number and a prompt")
+    p.add_argument("--rows", required=True, help="rows of that file, such as 1-24")
+    p.add_argument("--out", type=Path, required=True, help="a new folder; not committed")
+    p.add_argument("--nudge", type=float, default=0.0, help="as in generate")
+    p = sub.add_parser("score", help="judge the images of galleries made from the same prompts")
+    p.add_argument("folders", nargs="+", type=Path)
+    p.add_argument("--reference", nargs="+", required=True, help="measure distances to these")
+    p.add_argument("--threads", type=int, required=True)
     p = sub.add_parser("error", help="single-call error of denoisers against a reference")
     p.add_argument("reference", type=Path)
     p.add_argument("candidates", nargs="+", type=Path)
@@ -78,7 +88,7 @@ def _parser() -> argparse.ArgumentParser:
         sub.choices[name].add_argument("--cpu", help='only runs from this CPU, "Neoverse N2" say')
     p = sub.add_parser("resolve-revision", help="print the current commit of a Hugging Face model")
     p.add_argument("model_id")
-    for name in ("validate", "run", "count", "profile", "generate", "error"):
+    for name in ("validate", "run", "count", "profile", "generate", "gallery", "error"):
         sub.choices[name].add_argument(
             "--set", nargs="+", metavar="SECTION.KEY=VALUE", help="change values in the config"
         )
@@ -103,6 +113,19 @@ def _dispatch(args: argparse.Namespace) -> None:
     elif args.command == "generate":
         record = runner.run_generate(_load(args.config, args), args.out, args.nudge)
         _show({"image": str(args.out), "evidence": record["evidence"], **record["result"]})
+    elif args.command == "gallery":
+        from . import quality
+
+        prompts = quality.read_prompts(args.prompts, args.rows)
+        runner.run_gallery(_load(args.config, args), prompts, args.out, args.nudge)
+    elif args.command == "score":
+        import torch
+
+        from . import quality
+
+        torch.set_num_threads(args.threads)
+        for record in quality.score(args.folders, args.reference):
+            print(json.dumps(record))
     elif args.command == "error":
         candidates = [_load(path, args) for path in args.candidates]
         _show(runner.run_error(_load(args.reference, args), candidates, args.every))
@@ -132,8 +155,10 @@ def _dispatch(args: argparse.Namespace) -> None:
 def main() -> None:
     args = _parser().parse_args()
     from .ceilings import CeilingError
+    from .quality import QualityError
 
-    expected = (config.ConfigError, report.ReportError, runner.WorkerError, CeilingError, OSError)
+    known = (config.ConfigError, report.ReportError, runner.WorkerError, CeilingError)
+    expected = (*known, QualityError, OSError)
     try:
         _dispatch(args)
     except expected as exc:
