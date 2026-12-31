@@ -75,11 +75,21 @@ def factories(source: str, image_size: int) -> Components:
     return Components(text_encoder, denoiser, vae)
 
 
+def standard_form(module: Any) -> Any:
+    """FP32 weights in PyTorch's default memory layout.
+
+    A checkpoint can carry another layout. The 1x1 convolutions of the published Tiny-SD do,
+    although `is_contiguous()` does not show it. PyTorch would then change layout in the middle
+    of the model, and with it the kernels being measured.
+    """
+    return module.to(dtype=torch.float32, memory_format=torch.contiguous_format).eval()
+
+
 def load(spec: Workload, seed: int, name: str) -> Any:
     """One component in memory, in FP32: trained weights, or random ones from a fixed seed."""
     if spec.source != "pretrained":
         torch.manual_seed(seed)
-        return getattr(factories(spec.source, spec.height), name)().eval()
+        return standard_form(getattr(factories(spec.source, spec.height), name)())
 
     from diffusers import AutoencoderKL, UNet2DConditionModel
     from transformers import CLIPTextModel
@@ -90,7 +100,7 @@ def load(spec: Workload, seed: int, name: str) -> Any:
         "vae": (AutoencoderKL, "vae"),
     }[name]
     part: Any = cls.from_pretrained(spec.model_id, subfolder=folder, revision=spec.revision)
-    return part.to(torch.float32).eval()
+    return standard_form(part)
 
 
 def build_on_meta(spec: Workload) -> Components:
