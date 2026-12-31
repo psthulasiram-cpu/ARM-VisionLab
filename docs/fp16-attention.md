@@ -51,9 +51,15 @@ A time counts as wrong if it is more than 15% out, or 25% at sizes other than 51
 
 **Decision rule.** FP16 attention is worth adopting if it makes the INT8 call at least 20% faster at 512x512 and prediction 5 holds. The mix is the fastest version if its four-step time beats BF16 in PyTorch and the 95% interval of the ratio excludes 1.
 
+### One addition to this plan
+
+GitHub assigned two kinds of CPU to the first run on 31 December 2026. The size sweep and prompts 1 and 2 ran on a Neoverse N2, but the repeated timings and prompts 3 and 4 ran on a Neoverse V3. The predictions are for the N2. So the repeated timings are run again: four jobs, each on whichever CPU it gets, with all versions from both pages and with `avl ceilings`. Nothing is pooled across CPU types.
+
+The V3 was no faster than the N2 in that first run, although it is Arm's larger design. The second run therefore tests a guess, written down here first: **the V3's measured peak is at least 1.5 times the N2's, and the kernels use a much smaller share of it.** If the peaks are equal instead, the limit is the virtual machine and not the software.
+
 ## What it cannot show
 
-- Anything about phones or Apple Silicon. The CPU is a shared cloud Neoverse N2, so the records are labelled `ci-smoke` and stay exploratory.
+- Anything about phones or Apple Silicon. The CPUs are in shared cloud machines, so the records are labelled `ci-smoke` and stay exploratory.
 - Whether INT8 images are good enough. Four prompts can show drift between versions, not quality.
 
 ## How to run it

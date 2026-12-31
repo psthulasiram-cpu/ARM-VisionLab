@@ -21,10 +21,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # The runner's CPU varies, so a push repeats the timings on several machines.
         part: >-
           ${{ fromJSON(inputs.experiment == 'int8_puzzle'
           && '["timing", "sizes", "images"]'
-          || '["timing", "sizes", "prompt-1", "prompt-2", "prompt-3", "prompt-4"]') }}
+          || inputs.experiment == 'fp16_attention'
+          && '["timing", "sizes", "prompt-1", "prompt-2", "prompt-3", "prompt-4"]'
+          || '["timing-1", "timing-2", "timing-3", "timing-4"]') }}
     name: ${{ inputs.experiment || 'fp16_attention' }} (${{ matrix.part }})
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 150

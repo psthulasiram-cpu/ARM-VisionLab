@@ -24,12 +24,10 @@ profile() { # CONFIG SIZE THREADS
 }
 
 case $part in
-  timing)
-    avl run $old/executorch-int8-guard.yaml "$int8_fp32" "$int8_fp16" "$mix" $old/pytorch-bf16.yaml \
-      --out "$out" --set runtime.threads="$threads"
-    for config in "$int8_fp32" "$int8_fp16"; do
-      for n in 1 "$threads" $((2 * threads)); do profile "$config" 512 "$n"; done
-    done
+  timing*) # timing-1, timing-2 and so on repeat the same work, for example on several machines
+    avl ceilings --threads 1 "$threads" $((2 * threads)) > "$out/ceilings.json"
+    avl run $old/*.yaml "$int8_fp16" "$mix" --out "$out" --set runtime.threads="$threads"
+    for config in $old/*.yaml "$int8_fp16"; do profile "$config" 512 "$threads"; done
     ;;
   sizes)
     for size in 256 384 512 768; do
