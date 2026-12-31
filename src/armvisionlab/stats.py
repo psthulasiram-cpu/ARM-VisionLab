@@ -89,6 +89,21 @@ def speedup(
     return Estimate(value, *_interval(samples, level))
 
 
+def mean_difference(
+    baseline: Sequence[float],
+    candidate: Sequence[float],
+    level: float = 0.95,
+    draws: int = 10_000,
+    seed: int = 0,
+) -> Estimate:
+    """Mean of candidate - baseline over pairs, such as two versions' scores for each prompt."""
+    if len(baseline) != len(candidate) or not baseline:
+        raise ValueError("pairs are needed: both sides must have the same, non-zero length")
+    change = np.asarray(candidate, dtype=float) - np.asarray(baseline, dtype=float)
+    picks = np.random.default_rng(seed).integers(len(change), size=(draws, len(change)))
+    return Estimate(float(change.mean()), *_interval(change[picks].mean(axis=1), level))
+
+
 def drift(processes: Sequence[Sequence[float]]) -> float:
     """Median over processes of last repeat / first repeat. Well above 1 suggests throttling."""
     return float(np.median([p[-1] / p[0] for p in processes]))
