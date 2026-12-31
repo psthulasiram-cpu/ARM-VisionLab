@@ -15,9 +15,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Rows of the prompt file. These are the pilot's, and they are not used again.
-        part: ["1-2", "3-4", "5-6", "7-8", "9-10", "11-12",
-          "13-14", "15-16", "17-18", "19-20", "21-22", "23-24"]
+        # Rows 25 to 264 of the prompt file. The pilot used rows 1 to 24.
+        part: ["25-39", "40-54", "55-69", "70-84", "85-99", "100-114",
+          "115-129", "130-144", "145-159", "160-174", "175-189", "190-204",
+          "205-219", "220-234", "235-249", "250-264",
+          "timing-1", "timing-2", "timing-3"]
     name: ${{ matrix.part }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 350

@@ -118,7 +118,7 @@ src/armvisionlab/
 docs/                methodology, GitHub setup and experiment log
 results/raw/         local scratch output, not committed
 results/exploratory/ records behind early findings, not results
-results/published/   raw records behind reported numbers, once there are any
+results/published/   raw records behind reported numbers
 scripts/             experiments and figures
 ```
 

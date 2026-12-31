@@ -51,3 +51,54 @@ FID is left out because it needs thousands of images.
 ## Why shared machines are good enough here
 
 Load on a shared machine disturbs timings. It cannot change a picture: in the last experiment, every version gave bit-identical images in all 20 runs on four Neoverse N2 machines. The scores therefore count as results, while the timings stay exploratory. PyTorch in BF16 gives slightly different images on a Neoverse V3, so each record names its CPU.
+
+## Pilot
+
+Run on 31 December 2026 at commit `e9695ec`: 24 prompts, all ten versions and the control. It was for three things only.
+
+- **The controls work.** BF16 with 6 steps scored 0.31 below BF16 with 25 (95% interval 0.15 to 0.46). The nudge changed the mix's score by 0.02 (-0.07 to +0.10). Pictures scored about 4 points higher with their own prompt than with another.
+- **Sample size.** Scores of two versions for the same prompt differ with a standard deviation of 0.45 at most. With 240 prompts a 95% interval then reaches 0.06 to each side, and a true difference of 0.1 would show 93% of the time.
+- **The margin.** I had planned to call a version as good as the original if it lost less than 0.2. In the pilot that would have passed BF16 with only 9 steps, so the margin is now 0.1. At 0.1, 52.5 of 100 people are predicted to prefer the original.
+
+## Predictions
+
+Written before the main run, from a model with two parts. Quality grows with steps as -a / steps², because the sampler is a second-order method, and INT8 costs the same at any number of steps. The pilot gives a = 8.3 and an INT8 cost that cannot be told from zero (+0.02, interval -0.07 to +0.12). `scripts/predict_image_quality.py` computes the numbers.
+
+| Time | Steps, mix against BF16 | Predicted PickScore difference |
+| --- | --- | --- |
+| 36 s | 8 against 6 | +0.13 |
+| 48 s | 12 against 9 | +0.07 |
+| 61 s | 16 against 12 | +0.05 |
+| 89 s | 25 against 19 | +0.03 |
+
+1. **Controls.** All three hold again.
+2. **Equal steps.** With 25 steps the mix is as good as the original: the whole interval lies above -0.1.
+3. **Shortest time.** At 36 s the mix is clearly better than BF16.
+4. **Shrinking gain.** The advantage at 36 s is clearly larger than at 89 s.
+5. **The model.** At least three of the four measured intervals contain the predicted value.
+6. **Change is not damage.** With 25 steps, the mix's pictures move at least three times as far from the original as BF16's (LPIPS), although prediction 2 holds.
+
+## Decision rule
+
+- **At each time,** the mix is the better choice if its 95% interval lies above zero, and BF16 with fewer steps if it lies below. If zero is inside, BF16 is preferred, because it needs no compiling.
+- **If BF16 is clearly better at some time,** the last experiment's advice to use the mix is withdrawn for that time.
+- **If a control fails,** there is no verdict.
+
+The main run uses rows 25 to 264, all of them, with no early look.
+
+## What it cannot show
+
+- **People's judgement.** PickScore is a model of it. Scores this close should be checked with real people.
+- **Other models.** Tiny-SD is small and weak. A better model may lose more to INT8.
+- **Other machines.** The INT8 pictures would be the same on another CPU with the same kernels, but the time that four steps take would not.
+
+## How to run it
+
+```bash
+uv sync --group backends --group quality
+scripts/image_quality.sh 1-4 4      # rows of the prompt file, threads
+scripts/image_quality.sh timing 2
+uv run scripts/analyse_image_quality.py results/raw/image-quality/scores-*.jsonl
+```
+
+One prompt takes about 9 minutes on a 4-core cloud machine, plus a download of about 8 GB the first time.

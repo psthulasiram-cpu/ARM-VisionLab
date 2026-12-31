@@ -1,6 +1,6 @@
 """Compare the versions of docs/image-quality.md, prompt by prompt.
 
-Usage: uv run scripts/analyse_image_quality.py RECORDS_FOLDER
+Usage: uv run scripts/analyse_image_quality.py SCORES.jsonl ... [PREDICTIONS.json]
 """
 
 from __future__ import annotations
@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import math
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -19,8 +20,8 @@ ORIGINAL, MIX = "fp32-25", "mix-25"
 EQUAL_TIME = {"bf16-06": "mix-08", "bf16-09": "mix-12", "bf16-12": "mix-16", "bf16-19": "mix-25"}
 EQUAL_STEPS = {"fp32-25": ("bf16-25", "mix-25"), "bf16-12": ("mix-12",)}
 # A PickScore difference d predicts that a share 1 / (1 + exp(-d)) of people prefer the image. At
-# -0.2, 55 of 100 would prefer the original.
-MARGIN = 0.2
+# -0.1, 52.5 of 100 would prefer the original.
+MARGIN = 0.1
 
 
 @dataclass
@@ -32,13 +33,9 @@ class Gallery:
     seconds: list[float] = field(default_factory=list)
 
 
-def load(folder: Path) -> dict[str, Gallery]:
+def load(paths: Sequence[Path]) -> dict[str, Gallery]:
     """Join the parts of each gallery, after checking that they belong together."""
-    records = [
-        json.loads(line)
-        for path in sorted(folder.glob("scores-*.jsonl"))
-        for line in path.read_text().splitlines()
-    ]
+    records = [json.loads(line) for path in paths for line in path.read_text().splitlines()]
     for what in ("evidence", "scorers"):
         assert len({json.dumps(r[what], sort_keys=True) for r in records}) == 1, f"mixed {what}"
     assert len({r["environment"]["git_commit"] for r in records}) == 1, "mixed commits"
@@ -90,8 +87,16 @@ def show(galleries: dict[str, Gallery], pairs: Any) -> None:
         )
 
 
+def advantage(galleries: dict[str, Gallery], baseline: str) -> list[float]:
+    """For each prompt, the mix's PickScore minus BF16's in the same time."""
+    mix, bf16 = (galleries[n].scores["pickscore"] for n in (EQUAL_TIME[baseline], baseline))
+    return [m - b for m, b in zip(mix, bf16, strict=True)]
+
+
 def main() -> None:
-    galleries = load(Path(sys.argv[1]))
+    paths = [Path(a) for a in sys.argv[1:]]
+    predictions = [json.loads(p.read_text()) for p in paths if p.suffix == ".json"]
+    galleries = load([p for p in paths if p.suffix != ".json"])
     count = len(galleries[ORIGINAL].prompts)
     print(f"{count} prompts, one image each\n")
     print("Mean score:   PickScore  wrong prompt | CLIP score | LPIPS to original, to the mix")
@@ -112,6 +117,18 @@ def main() -> None:
     e = contrast(galleries, ORIGINAL, MIX, "pickscore")
     print(f"\nThe mix is {'' if e.low > -MARGIN else 'NOT shown to be '}as good as the original,")
     print(f"within {MARGIN} PickScore: the interval reaches {e.low:+.3f}")
+    first, *_, last = EQUAL_TIME
+    e = stats.mean_difference(advantage(galleries, last), advantage(galleries, first))
+    print("Advantage in the shortest time minus advantage in the longest:", end=" ")
+    print(f"{e.value:+.3f} [{e.low:+.3f}, {e.high:+.3f}]")
+    moved = {n: sum(galleries[n].distance[ORIGINAL]) / count for n in (MIX, "bf16-25")}
+    print(f"LPIPS to the original, mix over BF16: {moved[MIX] / moved['bf16-25']:.1f} times")
+    for prediction in predictions:
+        print("Predicted and measured, equal time")
+        for baseline, value in prediction["equal_time"].items():
+            e = contrast(galleries, baseline, EQUAL_TIME[baseline], "pickscore")
+            inside = "inside" if e.low <= value <= e.high else "OUTSIDE"
+            print(f"  {EQUAL_TIME[baseline]} - {baseline}: {value:+.3f}, {e.value:+.3f} ({inside})")
 
 
 if __name__ == "__main__":
