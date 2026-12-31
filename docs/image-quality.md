@@ -40,6 +40,8 @@ Everything else is equal: Tiny-SD at 512x512, the DPM-Solver++ sampler, guidance
 
 PickScore was trained on people's choices between generated images. For COCO captions, its authors report a rank correlation of 0.92 with people when it ranks nine models. It also has a natural scale: a difference of *d* predicts that a share 1 / (1 + e^-d) of people prefer the picture.
 
+PickScore can see quantisation damage as well as missing steps. In Sanyal and Chinchali's tests, 4-bit activations lowered it clearly on four of six models, by up to 3.3.
+
 FID is left out because it needs thousands of images.
 
 ## Controls
