@@ -31,12 +31,13 @@ Plans, predictions, results and mistakes: [the INT8 puzzle](docs/int8-puzzle.md)
 - Single-call error of a faster denoiser on the reference's own inputs (`avl error`)
 - Peak arithmetic and memory rates of the CPU, to judge kernels against (`avl ceilings`)
 - Single images with a sensitivity control (`avl generate`)
+- One image per prompt for many prompts, judged by PickScore, CLIP score and LPIPS (`avl gallery`, `avl score`)
 - Every replicate in a fresh process, with configurations interleaved in random order
 - Medians with 95% intervals that resample sessions, then processes, then repeats
 - A record of CPU features, power state, software versions, git commit and every raw timing
 - An evidence label on every record, so test runs cannot be mistaken for results
 
-ONNX Runtime, static quantisation, hardware counters and image-quality metrics are planned, not implemented.
+ONNX Runtime, static quantisation and hardware counters are planned, not implemented.
 
 ## Quick start
 
@@ -84,9 +85,9 @@ The first run downloads several gigabytes, and the download is not part of the t
 
 | Label | Meaning | Usable as a result |
 | --- | --- | --- |
-| `measurement` | Real model, Arm CPU, committed code | Yes |
+| `measurement` | Real model, Arm CPU, committed code. Image scores from test runners count, because load cannot change an image | Yes |
 | `uncommitted-code` | The commit does not describe what ran | No |
-| `ci-smoke` | Trained model on a shared automated-test runner | No |
+| `ci-smoke` | Timings of a trained model on a shared automated-test runner | No |
 | `not-arm` | Any other architecture | No |
 | `random-weights` | Weights are not a trained model | No |
 
@@ -96,6 +97,7 @@ Each record also carries a `platform_class`: `apple-silicon` or `arm-linux`. The
 
 ```text
 configs/             experiment definitions
+prompts/             captions for judging image quality
 src/armvisionlab/
   config.py          strict configuration
   hardware.py        CPU, features and power state
@@ -105,6 +107,7 @@ src/armvisionlab/
   profiling.py       time per operator
   executorch_backend.py  compile, run and profile the denoiser with ExecuTorch
   fidelity.py        single-call error against a reference
+  quality.py         scores of images against their prompts and against each other
   ceilings.py        peak arithmetic and memory rates (C source in native/)
   operators.py       operator categories
   workloads/         models under test

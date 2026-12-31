@@ -48,6 +48,14 @@ So a difference between two INT8 images means nothing until it is compared with 
 
 A better test for INT8 is `avl error`. It records the inputs that a reference denoiser saw while making an image, gives the same inputs to every other version, and compares single outputs as a signal-to-noise ratio. Errors cannot feed into the next step, so the numbers are repeatable.
 
+## Judging image quality
+
+"Did the picture change?" and "is the picture worse?" are different questions. PSNR and LPIPS answer only the first. For the second, `avl gallery` makes one image per prompt and `avl score` judges each against its prompt, with PickScore (trained on people's choices) and CLIP score. The scoring models are pinned to a commit like any other model.
+
+Prompts differ far more than versions do. So every version makes the same prompts from the same starting noise, scores are compared prompt by prompt, and `stats.mean_difference` resamples prompts.
+
+A score is a model's opinion. Before trusting it, check that it sees damage you made on purpose, and look at the pictures.
+
 ## Memory
 
 | Field | Meaning |

@@ -1,0 +1,25 @@
+# INT8 layers, FP16 attention, BF16 decoder, 8 steps with guidance
+# One of ten versions that make the same prompts: see docs/image-quality.md
+name: mix-08
+seed: 0
+workload:
+  source: pretrained
+  model_id: segmind/tiny-sd
+  revision: cad0bd7495fa6c4bcca01b19a723dc91627fe84f
+  height: 512
+  width: 512
+  steps: 8
+  guidance_scale: 7.5
+  scheduler: dpmpp-2m
+  prompt: a small kitchen with a low ceiling # for timing; galleries take theirs from a file
+runtime:
+  threads: 2          # change with: --set runtime.threads=N
+  backend: executorch
+  dtype: int8
+  softmax_guard: false
+  attention_dtype: float16
+  pytorch_dtype: bfloat16
+protocol:
+  processes: 5
+  warmup: 1
+  repeats: 1

@@ -1,0 +1,22 @@
+# PyTorch in BF16, 19 steps with guidance
+# One of ten versions that make the same prompts: see docs/image-quality.md
+name: bf16-19
+seed: 0
+workload:
+  source: pretrained
+  model_id: segmind/tiny-sd
+  revision: cad0bd7495fa6c4bcca01b19a723dc91627fe84f
+  height: 512
+  width: 512
+  steps: 19
+  guidance_scale: 7.5
+  scheduler: dpmpp-2m
+  prompt: a small kitchen with a low ceiling # for timing; galleries take theirs from a file
+runtime:
+  threads: 2          # change with: --set runtime.threads=N
+  backend: pytorch-eager
+  dtype: bfloat16
+protocol:
+  processes: 5
+  warmup: 1
+  repeats: 1

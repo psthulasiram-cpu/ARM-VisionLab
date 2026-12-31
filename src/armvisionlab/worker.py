@@ -94,6 +94,28 @@ def generate(exp: config.Experiment, image: str, nudge: float) -> dict[str, Any]
     }
 
 
+def gallery(
+    exp: config.Experiment, prompts: list[tuple[int, str]], folder: str, nudge: float
+) -> dict[str, Any]:
+    import torch
+
+    from .workloads.latent_diffusion import image_digest, save_image
+
+    model = _model(exp)
+    images = []
+    for number, prompt in prompts:
+        model.use(prompt, seed=number)
+        g = model.generate(nudge)
+        if not torch.isfinite(g.image).all():
+            raise ValueError(f"image {number} contains NaN or infinity")
+        save_image(g.image, Path(folder) / f"{number}.png")
+        digest = image_digest(g.image)
+        images.append(
+            {"id": number, "prompt": prompt, "image_sha256": digest, "total_s": g.total_s}
+        )
+    return {"nudge": nudge, "images": images}
+
+
 def error(exp: config.Experiment, candidates: list[dict[str, Any]], every: int) -> dict[str, Any]:
     import torch
 
@@ -108,6 +130,7 @@ JOBS: dict[str, Callable[..., dict[str, Any]]] = {
     "profile": profile,
     "compile": compile_denoiser,
     "generate": generate,
+    "gallery": gallery,
     "error": error,
 }
 

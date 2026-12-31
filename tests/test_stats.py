@@ -82,3 +82,23 @@ def test_pooling_sessions_would_be_overconfident():
 
 def test_drift():
     assert stats.drift([[1.0, 1.0, 1.2]] * 3) == pytest.approx(1.2)
+
+
+def test_mean_difference_is_paired():
+    """Prompts differ far more than versions do, and pairing removes that difference."""
+    prompts = np.random.default_rng(5).normal(20, 5, 200)
+    est = stats.mean_difference(prompts.tolist(), (prompts - 0.1).tolist())
+    assert (est.value, est.low, est.high) == pytest.approx((-0.1, -0.1, -0.1))
+    with pytest.raises(ValueError, match="same, non-zero length"):
+        stats.mean_difference([1.0, 2.0], [1.0])
+
+
+def test_mean_difference_covers_the_truth_as_often_as_it_claims():
+    rng = np.random.default_rng(6)
+    trials = 400
+    hits = 0
+    for i in range(trials):
+        change = rng.normal(0.3, 1.0, 100)
+        est = stats.mean_difference([0.0] * 100, change.tolist(), draws=500, seed=i)
+        hits += est.low <= 0.3 <= est.high
+    assert 0.91 <= hits / trials <= 0.98
