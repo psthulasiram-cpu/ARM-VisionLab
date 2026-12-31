@@ -62,7 +62,7 @@ def draw_time(ax: Any, found: dict[str, Gallery]) -> None:
                 color=colour,
                 fontweight="bold",
             )
-    ax.text(121, 0, "original (FP32, 25 steps, 309 s)", ha="right", va="bottom", fontsize=8.5)
+    ax.text(31, 0.004, "original (FP32, 309 s)", va="bottom", fontsize=8.5)
     ax.text(121, -MARGIN, "52.5 of 100 prefer the original", ha="right", va="top", fontsize=8.5)
     ax.set_xlim(30, 122)
     ax.set_xlabel(
@@ -70,6 +70,7 @@ def draw_time(ax: Any, found: dict[str, Gallery]) -> None:
     )
     ax.set_ylabel("PickScore, minus the original's")
     ax.legend(loc="lower right")
+    ax.set_title("In the same time, the mix's pictures score higher")
 
 
 def draw_pairs(ax: Any, found: dict[str, Gallery], predicted: dict[str, float]) -> None:
@@ -92,7 +93,15 @@ def draw_pairs(ax: Any, found: dict[str, Gallery], predicted: dict[str, float]) 
     ax.grid(axis="x", color="#DDDDDD", linewidth=0.6)
     ax.set_axisbelow(True)
     ax.set_xlabel("PickScore, mix minus BF16\n(right of 0 = the mix is better)")
-    ax.legend(loc="lower right", handletextpad=0.2, borderaxespad=0)
+    ax.legend(
+        loc="lower right",
+        handletextpad=0.2,
+        borderaxespad=0.1,
+        frameon=True,
+        framealpha=1,
+        edgecolor="none",
+    )
+    ax.set_title("The gains are small, and were predicted")
 
 
 def draw_change(ax: Any, found: dict[str, Gallery]) -> None:
@@ -103,10 +112,12 @@ def draw_change(ax: Any, found: dict[str, Gallery]) -> None:
             moved = sum(values) / len(values)
             ax.plot([moved, moved], [e.low, e.high], color=colour, linewidth=1)
             ax.plot(moved, e.value, color=colour, marker=marker, markersize=5.5)
+            # Above the point for the mix and for the one that has no room below it.
+            above = version == "mix" or name == "bf16-25"
             ax.annotate(
                 str(parts(name)[1]),
                 (moved, e.value),
-                xytext=(5, 3),
+                xytext=(5, 4 if above else -11),
                 textcoords="offset points",
                 color=colour,
                 fontweight="bold",
@@ -114,6 +125,7 @@ def draw_change(ax: Any, found: dict[str, Gallery]) -> None:
     ax.margins(x=0.12)
     ax.set_xlabel("How far the picture moved\n(LPIPS to the original)")
     ax.set_ylabel("PickScore, minus the original's")
+    ax.set_title("A changed picture need not be worse")
 
 
 def draw(found: dict[str, Gallery], predicted: dict[str, float]) -> Any:

@@ -16,6 +16,17 @@ Decision or next step:
 ## Sessions
 
 ```text
+Date and machine: 31 December 2026, 19 GitHub Arm runners (Neoverse N2 and V3, 4 vCPU, 16 GB)
+Question: Are the faster pictures as good, and does INT8 beat taking fewer steps in the same time?
+Command and commit: scripts/image_quality.sh, e9695ec (pilot), aeff1f8 (main run)
+Result files: results/published/image-quality/, results/exploratory/image-quality/
+What happened: The mix is as good as the original and scores a little higher than BF16 at all four equal
+  times. Five of six predictions held. The gain shrinks with time as predicted, but not clearly. CLIP score
+  could not see missing steps. On the V3 the pairs do not take equal time.
+Decision or next step: Use the mix with 16 steps on an N2. Check PickScore with a blind test by people.
+```
+
+```text
 Date and machine: 31 December 2026, GitHub Arm runners (Neoverse N2 and V3, 4 vCPU, 16 GB)
 Question: Does FP16 attention make the INT8 denoiser faster without adding much error?
 Command and commit: scripts/fp16_attention.sh, f1afd82 (first run), 3607dff (N2 timings), 2352f60 (V3)
@@ -68,5 +79,7 @@ Decision or next step: Repeat with real weights on the M3 Max, then sweep thread
 | Weights are loaded in the default memory layout | A checkpoint's own layout changed which kernels ran |
 | INT8 images are compared against a nudge control | INT8 turns a rounding-sized change into a visible one |
 | Single-call error decides accuracy, not finished INT8 images | Errors cannot feed into the next step, so the numbers repeat |
+| "As good as the original" means a PickScore loss under 0.1, not 0.2 | In the pilot, 0.2 would have passed nine steps of BF16 |
+| Image scores from test runners count as results | Load cannot change a picture: equal settings gave bit-identical images on every N2 |
 | Intervals resample sessions first | Pooling four equal cloud machines gave 95% intervals that missed the truth 13% to 32% of the time in simulation |
 | ExecuTorch came before ONNX Runtime | It is the route Arm publishes, so its results explain Arm's own figures |

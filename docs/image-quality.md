@@ -106,3 +106,75 @@ uv run scripts/analyse_image_quality.py results/raw/image-quality/scores-*.jsonl
 ```
 
 One prompt takes about 9 minutes on a 4-core cloud machine, plus a download of about 8 GB the first time.
+
+## Results
+
+Run on 31 December 2026 at commit `aeff1f8`, on GitHub's Arm runners. The pictures come from 16 machines (13 Neoverse N2, 3 V3) and the timings from three others. The scores count as results for Tiny-SD at 512x512. The timings are exploratory.
+
+**The mix is as good as the original.** With 25 steps it scores 0.04 higher (95% interval -0.01 to +0.08), well inside the margin of 0.1.
+
+**In the same time, the mix beats BF16, by a little.** It scores higher at all four times. About 53 of 100 people are predicted to prefer it at 36 s, and 51 at 89 s.
+
+**So 16 steps of the mix are enough.** They take 61 s, against 309 s for the original, and score the same (-0.01, interval -0.06 to +0.04). With BF16, 12 steps in the same time fall short, and the next setting tried, 19 steps, takes 89 s. *(Read off the results afterwards, not predicted.)*
+
+![PickScore against time, the mix against BF16 at equal time, and score against distance moved](figures/image-quality.png)
+
+240 prompts. Scores are differences for the same prompt, and bands and bars are 95% intervals from resampling prompts.
+
+| Time | Steps, mix against BF16 | PickScore difference | Predicted | Prefer the mix |
+| --- | --- | --- | --- | --- |
+| 36 s | 8 against 6 | +0.13 [+0.07, +0.19] | +0.13 | 53 of 100 |
+| 48 s | 12 against 9 | +0.08 [+0.03, +0.14] | +0.07 | 52 of 100 |
+| 61 s | 16 against 12 | +0.09 [+0.04, +0.15] | +0.05 | 52 of 100 |
+| 89 s | 25 against 19 | +0.06 [+0.01, +0.10] | +0.03 | 51 of 100 |
+
+### Did the predictions hold?
+
+1. **Controls: yes.** Six steps of BF16 scored 0.39 below 25 (0.32 to 0.46). The nudge changed the score by 0.01 (-0.02 to +0.04). Pictures scored 21.3 with their own prompt and 16.9 with another.
+2. **Equal steps: yes.**
+3. **Shortest time: yes.**
+4. **Shrinking gain: not confirmed.** The advantage at 36 s is larger than at 89 s by 0.07, but the interval (-0.01 to +0.15) includes zero.
+5. **The model: yes.** All four intervals contain the predicted value, and the average error is 0.02.
+6. **Change is not damage: yes.** The mix's pictures move 7.7 times as far from the original as BF16's (LPIPS 0.17 against 0.02), without scoring worse.
+
+The rival expectation did not come true: BF16 did not win at the longer times. That does not contradict Sanyal and Chinchali. Their models, 8-bit formats and gap in cost were different.
+
+By the decision rule, the mix is the better choice at all four times on a Neoverse N2.
+
+### What this does and does not mean
+
+- **The differences are small.** They are clear on average over 240 prompts, not in a single picture. They stay above zero when the intervals are widened to allow for four tests at once, at 89 s only just.
+- **At 89 s, extra steps are not the reason.** Going from 19 to 25 steps gained BF16 only 0.02. The rest is a slight preference for the mix at equal steps (+0.03, interval -0.01 to +0.08), which could be a quirk of the score. Sanyal and Chinchali saw a different score reward a change of style caused by quantisation. *(Checked afterwards.)*
+- **CLIP score does not settle anything here.** It cannot even see the missing steps of the six-step version (-0.10, interval -0.38 to +0.19). At equal time it shows no clear difference three times and favours BF16 once, at 48 s (-0.30, interval -0.56 to -0.05).
+- **The trade depends on the CPU.** On the N2 each pair took equal time within 2%. On the V3 the mix took 6% to 10% longer than BF16, which runs faster there:
+
+| Steps, mix against BF16 | Neoverse N2, two machines (s) | Neoverse V3, one machine (s) |
+| --- | --- | --- |
+| 8 against 6 | 35.8, 35.6 | 35.6, 33.5 |
+| 12 against 9 | 48.3, 47.5 | 48.4, 44.4 |
+| 16 against 12 | 60.6, 59.8 | 61.0, 55.4 |
+| 25 against 19 | 88.9, 87.2 | 88.7, 82.0 |
+
+### The pictures
+
+![Eight captions drawn by five versions](figures/image-quality-pictures.jpg)
+
+The first caption of each of the run's 16 parts, leaving out captions with people. The six-step pictures on the right are softer and simpler. Tiny-SD's own faults, such as the giraffe's odd neck, are in every version, the original included.
+
+### Next
+
+1. Ask people. A blind test on the same pictures would show whether PickScore's small differences are real.
+2. Repeat with a better model, which may lose more to INT8.
+3. Time the pairs on the M3 Max. The trade depends on how much faster the mix is per step.
+4. Speed up the decoder. It takes about 11 of the 61 seconds.
+
+### Records
+
+In `results/published/image-quality/`: `pilot.jsonl`, `predictions.json` and `scores.jsonl`. The timings are in `results/exploratory/image-quality/timings.jsonl`. GitHub keeps the full-size pictures with [the run](https://github.com/psthulasiram-cpu/ARM-VisionLab/actions/runs/53031376325) for 30 days. To rebuild the numbers and the figure:
+
+```bash
+P=results/published/image-quality
+uv run scripts/analyse_image_quality.py $P/scores.jsonl $P/predictions.json
+uv run scripts/analyse_image_quality.py --times results/exploratory/image-quality/timings.jsonl
+uv run --group plots scripts/plot_image_quality.py $P/scores.jsonl $P/predictions.json figure.png
+```

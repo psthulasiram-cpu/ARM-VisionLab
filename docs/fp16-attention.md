@@ -130,7 +130,7 @@ BF16 does not always stay close to FP32. It does for three prompts (35 to 41 dB)
 1. Repeat this on the M3 Max, a very different Arm design.
 2. Find out what limits the V3, by measuring its clock beside its peak.
 3. Speed up the decoder. Even in BF16 it is 64% of a four-step image.
-4. Score image quality over many prompts.
+4. Score image quality over many prompts. **Done:** see [image quality](image-quality.md).
 
 ### Records
 

@@ -2,7 +2,7 @@
 
 Reproducible benchmarking of text-to-image diffusion models on Arm CPUs, built to answer one question: **can operator-level characterisation predict which optimisations will help, and do those choices carry over between Arm CPU designs?**
 
-> **Status: Stage 3 of 8.** Everything measured so far comes from shared cloud machines and is labelled exploratory. Controlled runs on an M3 Max and an Arm server come next.
+> **Status: Stage 4 of 8.** Image scores are results. Timings so far come from shared cloud machines and are labelled exploratory. Controlled runs on an M3 Max and an Arm server come next.
 
 ## First finding: a faster recipe for image generation on an Arm CPU
 
@@ -16,9 +16,15 @@ Arm publishes an INT8 version of the Tiny-SD image generator, made for a phone. 
 
 The first two changes and the final mix were predicted, and the predictions committed, before they were measured. Timings came within about 5% for the first change and 2.5% for the rest.
 
-**Limits.** Shared cloud machines, one small model and a few prompts. Image quality has not been scored yet. The softmax overhead was already known: [ExecuTorch #25043](https://github.com/pytorch/executorch/pull/25043) removes it. Why the same INT8 recipe gains so little on the phone is still open.
+**The pictures hold up.** Over 240 prompts, the faster version scores as high as the original in FP32, and a little higher than PyTorch in BF16 given the same time. With 16 steps it takes 61 s and still matches the original, which takes 309 s.
 
-Plans, predictions, results and mistakes: [the INT8 puzzle](docs/int8-puzzle.md) and [attention in FP16](docs/fp16-attention.md).
+![Image quality against time](docs/figures/image-quality.png)
+
+**Limits.** Shared cloud machines and one small model. Quality is judged by a model of people's preferences (PickScore), not by people. The softmax overhead was already known: [ExecuTorch #25043](https://github.com/pytorch/executorch/pull/25043) removes it. Why the same INT8 recipe gains so little on the phone is still open.
+
+Whether to spend a time budget on more INT8 steps or fewer precise ones was asked before, with modelled GPU time, by [Sanyal and Chinchali (2026)](https://doi.org/10.48550/arXiv.2612.02199). Here the time is measured, on an Arm CPU.
+
+Plans, predictions, results and mistakes: [the INT8 puzzle](docs/int8-puzzle.md), [attention in FP16](docs/fp16-attention.md) and [image quality](docs/image-quality.md).
 
 ## What works today
 
@@ -127,6 +133,7 @@ scripts/             experiments and figures
 - [Methodology](docs/methodology.md): what is measured, and why it is done this way
 - [The INT8 puzzle](docs/int8-puzzle.md): where INT8's gain goes, with predictions made in advance
 - [Attention in FP16](docs/fp16-attention.md): a faster INT8 version, and a first look at a second Arm CPU
+- [Image quality](docs/image-quality.md): whether the faster pictures are as good, and whether INT8 beats taking fewer steps
 - [Stage 2 findings](docs/stage-2-findings.md): what the counts and a first Arm profile show
 - [GitHub setup](docs/github-setup.md): publish this repository safely
 - [Experiment log](docs/experiment-log.md): what was run, decided and learned
