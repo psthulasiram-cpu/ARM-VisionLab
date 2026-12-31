@@ -72,3 +72,70 @@ scripts/fp16_attention.sh prompt-1 2   # and prompt-2, prompt-3, prompt-4
 ```
 
 The last number is the thread count.
+
+## Results
+
+Run on 31 December 2026 on GitHub's Arm runners. The size sweep, the prompts and the V3 timings are from commit `f1afd82`, the N2 timings on four machines from `3607dff`, and the V3 ceilings from `2352f60`. **These results are exploratory:** shared cloud machines, one small model and four prompts.
+
+**FP16 attention is worth adopting.** It makes the INT8 denoiser 1.32 times faster at 512x512, on each of four machines, and adds at most 0.7 dB to its error per call.
+
+**The mix is the fastest version of Tiny-SD measured here.** With INT8 layers, FP16 attention and a BF16 decoder, an image at Arm's settings takes 87 to 89 s on the N2. PyTorch in BF16 took 112 to 115 s, and Arm's INT8 recipe 202 s. Arm published that recipe for a phone, not for this CPU.
+
+![Time per call, speedup by image size, time per image and error per call](figures/fp16-attention.png)
+
+Neoverse N2, two threads. Times are medians over four machines, except in the size sweep, which has one profiled call per point. In the accuracy panel each dot is one call, with four prompts and five steps, and the ticks are medians.
+
+### Time and memory
+
+| Version | One denoiser call (s) | Four-step image (s) | Image at Arm's settings (s) | Peak memory (GB) |
+| --- | --- | --- | --- | --- |
+| INT8, Arm's recipe | 3.50 [3.48, 3.55] | 42.1 [41.8, 42.7] | 202, earlier run | 5.6 |
+| INT8, guard removed | 2.05 [2.04, 2.08] | 36.4 [36.1, 36.7] | 129, 131 | 4.0 |
+| INT8, FP16 attention | 1.56 [1.55, 1.58] | 34.3 [34.1, 34.7] | 104, 107 | 3.7 |
+| The mix | 1.55 [1.54, 1.58] | 17.4 [17.3, 18.0] | 87, 89 | 4.0 |
+| PyTorch BF16 | 2.05 [2.03, 2.14] | 19.5 [19.3, 20.4] | 112, 115 | 4.0 |
+
+Neoverse N2, two threads, 512x512. The first two columns are medians of 20 processes on four machines, with 95% intervals that resample machines and then processes. "Arm's settings" means 25 guided steps, timed once for each of prompts 1 and 2.
+
+### Did the predictions hold?
+
+1. **Speed: yes.** All eight calls in the size sweep were within 2.5%, including 768x768.
+2. **Whole image: yes.** 104 and 107 s against 105 s, and 87 and 89 s against 88 s.
+3. **Four-step image: yes.** 17.4 s against 17.2 s.
+4. **FP16 attention alone: only partly.** Its error had a median of 43.8 dB, but 8 of 40 outputs fell below the 40 dB predicted, the lowest at 34 dB. All eight came from the last step, where every version is least accurate.
+5. **FP16 attention inside INT8: yes.** The error grew by 0.3 dB on average and by 0.7 dB at most, over 40 outputs.
+
+Across all 19 N2 timings the median error was 1.1% and the largest 2.5%. The assumption behind them was nearly right: the FP16 matrix products reached 84% of their peak, against 90% in FP32, and softmax gained a little more than twice its speed.
+
+Both parts of the decision rule are met. The mix makes a four-step image 1.12 times faster than PyTorch in BF16, with a 95% interval from 1.11 to 1.13.
+
+### A second CPU: Neoverse V3
+
+**The same choice wins on both.** On the V3 the versions finish in the same order: the mix 17.7 s for a four-step image, PyTorch BF16 19.1 s, FP16 attention 33.9 s, guard removed 35.9 s and Arm's recipe 41.2 s. So for this pair of CPUs, hypothesis H4 (the best choice does not carry over) is rejected.
+
+**The guess written down above was wrong.** The V3's measured peak was 6% below the N2's for every instruction type, for example 102 against 108 GFLOP/s in FP32 with two threads. Its memory was 20% to 30% faster. The kernels reach about the same share of the peak on both, so they are not what holds the V3 back.
+
+What does hold it back is open. Arm's optimisation guides give the [V3](https://documentation-service.arm.com/static/6734eb2627eda361ad4da4f4) four vector pipelines and the [N2](https://documentation-service.arm.com/static/63907c412b0dd145f8030d45) two. The measured peak would fit four pipelines at 1.6 GHz, or two at 3.2 GHz, and this test cannot tell which. The ceilings come from a single V3 machine.
+
+### The pictures
+
+![Four prompts in four versions](figures/fp16-attention-images.jpg)
+
+All of them are plausible. The control passes for every prompt: moving INT8's attention from FP32 to FP16 changed the pictures no more than the nudge did, within 2 dB.
+
+BF16 does not always stay close to FP32. It does for three prompts (35 to 41 dB), but the fruit bowl comes out visibly different (19 dB). The earlier page had only the first prompt and said more than one prompt can show.
+
+### Next
+
+1. Repeat this on the M3 Max, a very different Arm design.
+2. Find out what limits the V3, by measuring its clock beside its peak.
+3. Speed up the decoder. Even in BF16 it is 64% of a four-step image.
+4. Score image quality over many prompts.
+
+### Records
+
+In `results/exploratory/fp16-attention/`: `predictions.json`, `timings.jsonl`, `profiles.jsonl`, `ceilings.jsonl`, `images.jsonl` and `errors.jsonl`. Every record names its CPU. To redraw the figure:
+
+```bash
+uv run --group plots scripts/plot_fp16_attention.py results/exploratory/fp16-attention figure.png
+```

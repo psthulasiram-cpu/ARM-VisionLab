@@ -4,18 +4,21 @@ Reproducible benchmarking of text-to-image diffusion models on Arm CPUs, built t
 
 > **Status: Stage 3 of 8.** Everything measured so far comes from shared cloud machines and is labelled exploratory. Controlled runs on an M3 Max and an Arm server come next.
 
-## First finding: where INT8's gain goes in image generation
+## First finding: a faster recipe for image generation on an Arm CPU
 
-Arm publishes an INT8 version of the Tiny-SD image generator that is only 1.17 times faster than FP32 on a phone. On a Neoverse N2 server CPU, over a third of its denoiser's time turned out to be a check around softmax that this model never needs. The time saved by removing it was predicted before the experiment ran.
+Arm publishes an INT8 version of the Tiny-SD image generator, made for a phone. On a Neoverse N2 server CPU, three changes cut the time for one image from 202 s to 88 s:
 
-![Time per denoiser call by operator group, and INT8 speedup by image size](docs/figures/int8-puzzle.png)
+1. **Remove a check around softmax** that this model never needs. It took 37% of the INT8 denoiser's time.
+2. **Run attention in FP16.** Arm's recipe leaves it in FP32.
+3. **Run the image decoder in BF16.** Arm's recipe leaves it in FP32 too.
 
-- Removing the check raises INT8's gain per denoiser call from 1.91 to 2.49 times.
-- BF16 in ordinary PyTorch matches the best INT8 denoiser and stays closer to the FP32 picture.
-- The phone's own figure is not explained yet. The same recipe gave 1.78 times for a whole image here.
-- The overhead itself was already known: [ExecuTorch #25043](https://github.com/pytorch/executorch/pull/25043) removes it. What it costs image generation is what is measured here.
+![Time per call, speedup by image size, time per image and error per call](docs/figures/fp16-attention.png)
 
-Plan, predictions, results and limits: [the INT8 puzzle](docs/int8-puzzle.md).
+The first two changes and the final mix were predicted, and the predictions committed, before they were measured. Timings came within about 5% for the first change and 2.5% for the rest.
+
+**Limits.** Shared cloud machines, one small model and a few prompts. Image quality has not been scored yet. The softmax overhead was already known: [ExecuTorch #25043](https://github.com/pytorch/executorch/pull/25043) removes it. Why the same INT8 recipe gains so little on the phone is still open.
+
+Plans, predictions, results and mistakes: [the INT8 puzzle](docs/int8-puzzle.md) and [attention in FP16](docs/fp16-attention.md).
 
 ## What works today
 
@@ -24,7 +27,8 @@ Plan, predictions, results and limits: [the INT8 puzzle](docs/int8-puzzle.md).
 - Time per operator, from a separate profiled run (`avl profile`)
 - Thread sweeps (`avl run ... --threads 1 2 4 8`)
 - FP32 and BF16 on the CPU with PyTorch
-- FP32 and dynamic INT8 denoisers compiled with ExecuTorch and XNNPACK, with a list of the operators XNNPACK leaves out
+- FP32 and dynamic INT8 denoisers compiled with ExecuTorch and XNNPACK, optionally with attention in FP16, and a list of the operators XNNPACK leaves out
+- Single-call error of a faster denoiser on the reference's own inputs (`avl error`)
 - Peak arithmetic and memory rates of the CPU, to judge kernels against (`avl ceilings`)
 - Single images with a sensitivity control (`avl generate`)
 - Every replicate in a fresh process, with configurations interleaved in random order
@@ -90,6 +94,7 @@ src/armvisionlab/
   counting.py        arithmetic and data per operator
   profiling.py       time per operator
   executorch_backend.py  compile, run and profile the denoiser with ExecuTorch
+  fidelity.py        single-call error against a reference
   ceilings.py        peak arithmetic and memory rates (C source in native/)
   operators.py       operator categories
   workloads/         models under test
@@ -107,7 +112,8 @@ scripts/             experiments and figures
 ## Documentation
 
 - [Methodology](docs/methodology.md): what is measured, and why it is done this way
-- [The INT8 puzzle](docs/int8-puzzle.md): the main experiment so far, with predictions made in advance
+- [The INT8 puzzle](docs/int8-puzzle.md): where INT8's gain goes, with predictions made in advance
+- [Attention in FP16](docs/fp16-attention.md): a faster INT8 version, and a first look at a second Arm CPU
 - [Stage 2 findings](docs/stage-2-findings.md): what the counts and a first Arm profile show
 - [GitHub setup](docs/github-setup.md): publish this repository safely
 - [Experiment log](docs/experiment-log.md): what was run, decided and learned

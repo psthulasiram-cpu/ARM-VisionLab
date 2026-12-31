@@ -82,7 +82,7 @@ Run on 31 December 2026 from commit `3603f1b`, on GitHub's Arm runner: a Neovers
 
 **The guard takes 37% of the INT8 denoiser's time on this CPU.** With it, INT8 makes a denoiser call 1.91 times faster than FP32. With it removed from both versions, 2.49 times. The picture does not change in any way that INT8 does not cause by itself.
 
-**INT8 is not the best option here.** Ordinary PyTorch in BF16 matches the fastest INT8 denoiser, stays much closer to the FP32 picture, needs no compiling, and speeds up the decoder too.
+**INT8 is not the best option here.** Ordinary PyTorch in BF16 matches the fastest INT8 denoiser, stays much closer to the FP32 picture for this prompt, needs no compiling, and speeds up the decoder too. *([A later experiment](fp16-attention.md) changes both halves of this: a better INT8 version beats BF16, and with four prompts BF16 stays close for only three.)*
 
 ![Time per denoiser call by operator group, and INT8 speedup by image size](figures/int8-puzzle.png)
 
@@ -137,9 +137,13 @@ Prompt: "a small kitchen with a low ceiling". BF16 agrees with FP32 to 41 dB. Th
 - **Our DDIM loop used two settings that the Diffusers pipeline overrides.** The new comparison with that pipeline caught it. This experiment uses a different sampler.
 - **INT8 images are fragile.** Changing the starting noise by one part in a million changes the picture visibly.
 
+### Changed since
+
+The version without a guard spent 53 ms per call on scaling the full score matrix. It now scales the queries, which takes 8 ms, so repeating this experiment with newer code gives slightly faster times for it.
+
 ### Next
 
-1. Run attention in FP16 inside the INT8 denoiser. A trial on a miniature model compiled and kept its accuracy.
+1. Run attention in FP16 inside the INT8 denoiser. **Done:** see [attention in FP16](fp16-attention.md).
 2. Speed up the decoder, which is now most of a few-step image.
 3. Repeat this page on the M3 Max, to see whether the ranking carries over (H4).
 

@@ -63,6 +63,8 @@ On Linux the code reads `VmHWM`, not `getrusage().ru_maxrss`, because the latter
 
 ## Known limits
 
+- `hardware.id` identifies a type of machine, not one machine. Cloud sessions on equal machines share it, so use `run_id` to keep them apart.
+- GitHub's Arm runners are sometimes a Neoverse N2 and sometimes a V3, and the type cannot be chosen. Check the CPU on every record.
 - macOS has no supported way to pin threads to performance cores.
 - Speedup intervals resample each configuration separately and ignore block pairing. That usually makes them wider, not narrower.
 - On Linux, the locked PyTorch package is the general build and includes CUDA libraries. The CPU still does the work. Before the Graviton stage, test the CPU-only build and record which one is used, since their matrix libraries may differ.

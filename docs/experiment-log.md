@@ -16,6 +16,17 @@ Decision or next step:
 ## Sessions
 
 ```text
+Date and machine: 31 December 2026, GitHub Arm runners (Neoverse N2 and V3, 4 vCPU, 16 GB)
+Question: Does FP16 attention make the INT8 denoiser faster without adding much error?
+Command and commit: scripts/fp16_attention.sh, f1afd82 (first run), 3607dff (N2 timings), 2352f60 (V3)
+Result files: results/exploratory/fp16-attention/
+What happened: 1.32 times faster per call, as predicted from peak rates alone. Four of five predictions
+  held, and the fourth held for 32 of 40 outputs. The first timings landed on a V3 by chance. A guess that
+  the V3's peak is higher than the N2's was wrong.
+Decision or next step: Adopt FP16 attention and the BF16 decoder. Repeat on the M3 Max.
+```
+
+```text
 Date and machine: 31 December 2026, GitHub Arm runner (Neoverse N2, 4 vCPU, 16 GB)
 Question: Why does INT8 help image generation so little, and does removing the softmax guard fix it?
 Command and commit: scripts/int8_puzzle.sh timing|sizes|images 2, 3603f1b
@@ -56,4 +67,5 @@ Decision or next step: Repeat with real weights on the M3 Max, then sweep thread
 | CI timings are never results | Shared virtual machines have uncontrolled load |
 | Weights are loaded in the default memory layout | A checkpoint's own layout changed which kernels ran |
 | INT8 images are compared against a nudge control | INT8 turns a rounding-sized change into a visible one |
+| Single-call error decides accuracy, not finished INT8 images | Errors cannot feed into the next step, so the numbers repeat |
 | ExecuTorch came before ONNX Runtime | It is the route Arm publishes, so its results explain Arm's own figures |
