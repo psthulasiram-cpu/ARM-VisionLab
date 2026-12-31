@@ -54,6 +54,16 @@ The smoke configurations use random weights and download nothing. Their timings 
 
 ExecuTorch is optional: install it with `uv sync --group backends`. `avl ceilings` needs a C compiler.
 
+## Repeat the finding
+
+```bash
+uv sync --group backends
+scripts/fp16_attention.sh timing 2
+uv run avl summarise results/raw/fp16-attention/*.jsonl
+```
+
+This times all eight versions of Tiny-SD in random order, with a new process for each of five repeats, and then profiles them. The `2` is the thread count. It took about an hour on a 4-core cloud machine, plus a download of about 2 GB the first time.
+
 ## Measure a real model
 
 ```bash
