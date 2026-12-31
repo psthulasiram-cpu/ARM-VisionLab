@@ -2,7 +2,7 @@
 name: smoke-bf16
 seed: 0
 workload:
-  source: random-tiny
+  source: random-mini
   height: 64
   width: 64
   steps: 3

@@ -9,7 +9,15 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
-PACKAGES = ("torch", "diffusers", "transformers", "numpy", "accelerate")
+PACKAGES = (
+    "torch",
+    "diffusers",
+    "transformers",
+    "numpy",
+    "accelerate",
+    "executorch",
+    "torchao",
+)
 # Settings that change CPU kernels or threading. Nothing else is recorded, so a token held in
 # another variable can never reach a results file.
 _ENV_VARS = (

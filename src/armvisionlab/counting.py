@@ -6,6 +6,8 @@ The model runs on PyTorch's "meta" device: shapes flow through, no numbers are c
   Normalisation, activation and other elementwise work is NOT counted as FLOPs.
 - `bytes` is every operand read once plus every result written once. It ignores caches, so it
   is neither a measurement nor a bound on DRAM traffic. Use it to compare operators.
+- `attention_scores` is the size of every attention matrix: heads x queries x keys. It drives
+  the cost of anything that handles the matrix one element at a time.
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ from torch.utils._pytree import tree_leaves
 from torch.utils.flop_counter import flop_registry, sdpa_flop_count
 
 from . import operators
-from .config import Experiment
+from .config import ConfigError, Experiment
 from .workloads.architecture import build_on_meta
 
 Tally = dict[str, dict[str, int]]
@@ -50,6 +52,7 @@ class _Counter(TorchDispatchMode):  # type: ignore[no-untyped-call]
     def __init__(self) -> None:
         super().__init__()  # type: ignore[no-untyped-call]
         self.tally: Tally = defaultdict(lambda: {"calls": 0, "flops": 0, "bytes": 0})
+        self.attention_scores = 0
         self.paused = False
 
     def record(self, op: str, flops: int, data: int) -> None:
@@ -98,16 +101,17 @@ class _WholeAttention(TorchFunctionMode):
         flops = sdpa_flop_count(q.shape, k.shape, v.shape)  # type: ignore[no-untyped-call]
         name = "scaled_dot_product_attention"
         self.counter.record(name, flops, _tensor_bytes((q, k, v)) + _tensor_bytes(out))
+        self.counter.attention_scores += q.shape[:-1].numel() * k.shape[-2]
         return out
 
 
-def _count(call: Callable[[], Any]) -> Tally:
+def _count(call: Callable[[], Any]) -> _Counter:
     counter = _Counter()
     # Not inference_mode: there, composite operators reach the counter whole, so a linear layer
     # would show no arithmetic and switched-off dropout would look like work.
     with torch.no_grad(), counter, _WholeAttention(counter):
         call()
-    return dict(counter.tally)
+    return counter
 
 
 def by_category(tally: Tally) -> Tally:
@@ -120,6 +124,8 @@ def by_category(tally: Tally) -> Tally:
 
 def count(exp: Experiment) -> dict[str, Any]:
     """Operator counts for one call of each component, and how often each is called."""
+    if exp.runtime.dtype not in DTYPES:
+        raise ConfigError(f"count: {exp.runtime.dtype} is not supported; count the FP32 model")
     spec, dtype = exp.workload, DTYPES[exp.runtime.dtype]
     parts = build_on_meta(spec)
     for module in parts:
@@ -144,11 +150,13 @@ def count(exp: Experiment) -> dict[str, Any]:
     }
     components = {}
     for name, (call, times) in calls.items():
-        tally = _count(call)
+        counter = _count(call)
+        tally = dict(counter.tally)
         components[name] = {
             "calls_per_image_batch": times,
             "flops": sum(e["flops"] for e in tally.values()),
             "bytes": sum(e["bytes"] for e in tally.values()),
+            "attention_scores": counter.attention_scores,
             "categories": by_category(tally),
             "operators": dict(sorted(tally.items(), key=lambda kv: -kv[1]["bytes"])),
         }

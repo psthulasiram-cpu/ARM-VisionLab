@@ -50,11 +50,11 @@ def schedule(experiments: Sequence[Experiment], order_seed: int) -> list[tuple[i
     return plan
 
 
-def _start(job: str, exp: Experiment) -> dict[str, Any]:
+def _start(job: str, exp: Experiment, **options: Any) -> dict[str, Any]:
     env = {**os.environ, "OMP_NUM_THREADS": str(exp.runtime.threads)}
     done = subprocess.run(
         [sys.executable, "-m", "armvisionlab.worker"],
-        input=json.dumps({"job": job, "config": exp.to_dict()}),
+        input=json.dumps({"job": job, "config": exp.to_dict(), "options": options}),
         capture_output=True,
         text=True,
         env=env,
@@ -66,6 +66,16 @@ def _start(job: str, exp: Experiment) -> dict[str, Any]:
     return result
 
 
+def prepare(exp: Experiment) -> dict[str, Any] | None:
+    """Compile what must be compiled, before and apart from anything that is timed."""
+    if exp.runtime.backend != "executorch":
+        return None
+    from . import executorch_backend
+
+    executorch_backend.require()
+    return _start("compile", exp)
+
+
 def run_worker(exp: Experiment) -> dict[str, Any]:
     result = _start("measure", exp)
     if not all(run["finite"] for run in result["runs"]):
@@ -73,19 +83,31 @@ def run_worker(exp: Experiment) -> dict[str, Any]:
     return result
 
 
-def run_profile(exp: Experiment) -> dict[str, Any]:
+def _session_record(kind: str, exp: Experiment) -> dict[str, Any]:
     env, hw = environment.collect(), hardware.collect()
     return {
         "schema_version": SCHEMA_VERSION,
-        "kind": "profile",
+        "kind": kind,
         "timestamp_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "evidence": evidence_class(exp, hw, env),
         "config_hash": exp.config_hash,
         "config": exp.to_dict(),
         "hardware": hw,
         "environment": env,
-        "result": _start("profile", exp),
+        "compiled": prepare(exp),
     }
+
+
+def run_profile(exp: Experiment) -> dict[str, Any]:
+    return {**_session_record("profile", exp), "result": _start("profile", exp)}
+
+
+def run_generate(exp: Experiment, image: Path, nudge: float = 0.0) -> dict[str, Any]:
+    """Make one image and save it, with a record of how it was made beside it."""
+    record = _session_record("image", exp)
+    record["result"] = _start("generate", exp, image=str(image), nudge=nudge)
+    image.with_suffix(".json").write_text(json.dumps(record, indent=2) + "\n")
+    return record
 
 
 def run(
@@ -99,6 +121,7 @@ def run(
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{run_id}.jsonl"
     plan = schedule(experiments, order_seed)
+    compiled = {e.name: prepare(e) for e in experiments}
     with path.open("x", encoding="utf-8") as sink:
         for position, (block, exp) in enumerate(plan):
             hw = hardware.collect()  # each time: load and power state change during a session
@@ -113,6 +136,7 @@ def run(
                 "config": exp.to_dict(),
                 "hardware": hw,
                 "environment": env,
+                "compiled": compiled[exp.name],
                 "result": result,
             }
             sink.write(json.dumps(record) + "\n")

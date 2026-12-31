@@ -15,9 +15,11 @@ from typing import Any
 
 import yaml
 
-SOURCES = ("random-tiny", "random-sd15", "pretrained")
-DTYPES = ("float32", "bfloat16")
-SCHEDULERS = ("ddim", "euler")
+SOURCES = ("random-mini", "random-sd15", "random-tiny-sd", "pretrained")
+SCHEDULERS = ("ddim", "euler", "dpmpp-2m")
+# Precisions each backend supports. With "executorch" only the denoiser is compiled, and "int8"
+# means dynamic INT8 for its convolutions and linear layers. Everything else stays in FP32.
+BACKENDS = {"pytorch-eager": ("float32", "bfloat16"), "executorch": ("float32", "int8")}
 _COMMIT = re.compile(r"[0-9a-f]{40}")
 
 
@@ -44,6 +46,9 @@ class Runtime:
     threads: int
     dtype: str = "float32"
     backend: str = "pytorch-eager"
+    # ExecuTorch only. True exports attention as PyTorch defines it, with a check for fully
+    # masked rows. False uses an ordinary softmax, which gives the same result without a mask.
+    softmax_guard: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -70,9 +75,13 @@ class Experiment:
         """Identity of the measured condition.
 
         The name and the protocol are left out: renaming a run, or repeating it more often,
-        does not change what is being measured.
+        does not change what is being measured. Options that do not apply are None and are left
+        out too, so adding an option later does not rename the conditions already measured.
         """
-        condition = {k: v for k, v in self.to_dict().items() if k not in ("name", "protocol")}
+        data = self.to_dict()
+        condition: dict[str, Any] = {"seed": self.seed}
+        for section in ("workload", "runtime"):
+            condition[section] = {k: v for k, v in data[section].items() if v is not None}
         text = json.dumps(condition, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(text.encode()).hexdigest()[:12]
 
@@ -89,6 +98,7 @@ _TYPES: dict[str, tuple[type, ...]] = {
     "int": (int,),
     "float": (int, float),
     "str | None": (str, type(None)),
+    "bool | None": (bool, type(None)),
 }
 
 
@@ -101,7 +111,8 @@ def _build(cls: Any, data: Any, where: str) -> Any:
     for key, value in data.items():
         allowed = _TYPES.get(str(known[key].type))
         # bool is a subclass of int, so `threads: true` needs its own check.
-        if allowed and (isinstance(value, bool) or not isinstance(value, allowed)):
+        wrong_bool = isinstance(value, bool) and bool not in (allowed or (bool,))
+        if allowed and (wrong_bool or not isinstance(value, allowed)):
             raise ConfigError(f"{where}.{key}: expected {known[key].type}, got {value!r}")
     try:
         return cls(**data)
@@ -131,8 +142,12 @@ def from_dict(data: Any) -> Experiment:
     w, r, p = exp.workload, exp.runtime, exp.protocol
     _one_of(w.source, SOURCES, "workload.source")
     _one_of(w.scheduler, SCHEDULERS, "workload.scheduler")
-    _one_of(r.dtype, DTYPES, "runtime.dtype")
-    _one_of(r.backend, ("pytorch-eager",), "runtime.backend")
+    _one_of(r.backend, tuple(BACKENDS), "runtime.backend")
+    _one_of(r.dtype, BACKENDS[r.backend], f"runtime.dtype with {r.backend}")
+    _require(
+        (r.softmax_guard is not None) == (r.backend == "executorch"),
+        "runtime.softmax_guard: set true or false with executorch, and leave it out otherwise",
+    )
     _require(w.height % 8 == 0 and w.width % 8 == 0, "workload: height and width must divide by 8")
     _require(min(w.height, w.width) >= 64, "workload: height and width must be at least 64")
     _require(w.steps >= 1 and w.batch_size >= 1, "workload: steps and batch_size must be >= 1")
@@ -147,6 +162,18 @@ def from_dict(data: Any) -> Experiment:
             f"change under you. Find it with: avl resolve-revision {w.model_id}",
         )
     return exp
+
+
+def override(exp: Experiment, settings: list[str]) -> Experiment:
+    """Change single values, written as `section.key=value`. The result is checked in full."""
+    data = exp.to_dict()
+    for setting in settings:
+        name, sep, value = setting.partition("=")
+        section, dot, key = name.partition(".")
+        if not (sep and dot) or key not in data.get(section, {}):
+            raise ConfigError(f"--set {setting}: write it as section.key=value")
+        data[section][key] = yaml.safe_load(value)
+    return from_dict(data)
 
 
 def load(path: str | Path) -> Experiment:

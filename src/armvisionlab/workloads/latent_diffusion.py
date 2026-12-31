@@ -9,14 +9,25 @@ from __future__ import annotations
 import hashlib
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import torch
 
-from ..config import Workload
+from ..config import Experiment
 from . import architecture
 
 DTYPES = {"float32": torch.float32, "bfloat16": torch.bfloat16}
+# Stable Diffusion's noise schedule, for the architectures that come without a settings file.
+NOISE_SCHEDULE = {
+    "_class_name": "DDIMScheduler",
+    "beta_start": 0.00085,
+    "beta_end": 0.012,
+    "beta_schedule": "scaled_linear",
+    "set_alpha_to_one": False,
+}
+# The Diffusers pipeline forces these two settings, whatever the model's file says.
+FORCED_BY_PIPELINE = {"steps_offset": 1, "clip_sample": False}
 
 
 @dataclass
@@ -28,40 +39,43 @@ class Generation:
 
 
 class LatentDiffusion:
-    def __init__(self, spec: Workload, dtype: str, seed: int) -> None:
-        self.spec = spec
-        self.seed = seed
-        self.dtype = DTYPES[dtype]
-        if spec.source != "pretrained":
-            self._build_random()
-        else:
-            self._load_pretrained()
-        for module in (self.text_encoder, self.unet, self.vae):
-            module.to(device="cpu", dtype=self.dtype).eval()
+    def __init__(self, exp: Experiment) -> None:
+        self.spec = exp.workload
+        self.seed = exp.seed
+        compiled = exp.runtime.backend == "executorch"
+        # With a compiled denoiser, `dtype` describes the denoiser alone.
+        self.dtype = torch.float32 if compiled else DTYPES[exp.runtime.dtype]
+        self.text_encoder = self._load("text_encoder")
+        self.vae = self._load("vae")
+        self.unet = None if compiled else self._load("denoiser")
+        self.program = None
+        if compiled:
+            from ..executorch_backend import Program, program_path
 
-    def _build_random(self) -> None:
-        """Random weights: exercises the code, but its images and timings are not results."""
-        torch.manual_seed(self.seed)
-        parts = architecture.build(self.spec.source, self.spec.height)
-        self.text_encoder, self.unet, self.vae = parts
-        ids = torch.randint(0, 1000, (1, 77), generator=torch.Generator().manual_seed(self.seed))
-        self._prompt_ids, self._empty_ids = ids, torch.zeros_like(ids)
-        self._scheduler_config: dict[str, Any] = {}
+            self.program = Program(program_path(exp), exp.runtime.threads)
+        self._prepare_prompt()
 
-    def _load_pretrained(self) -> None:
-        from diffusers import AutoencoderKL, DDIMScheduler, UNet2DConditionModel
-        from transformers import CLIPTextModel, CLIPTokenizer
+    def _load(self, name: str) -> Any:
+        return architecture.load(self.spec, self.seed, name).to(device="cpu", dtype=self.dtype)
 
-        def load(cls: Any, folder: str) -> Any:
-            return cls.from_pretrained(
-                self.spec.model_id, subfolder=folder, revision=self.spec.revision
-            )
+    def _prepare_prompt(self) -> None:
+        self._scheduler_config: dict[str, Any] = dict(NOISE_SCHEDULE)
+        if self.spec.source != "pretrained":
+            gen = torch.Generator().manual_seed(self.seed)
+            self._prompt_ids = torch.randint(0, 1000, (1, 77), generator=gen)
+            self._empty_ids = torch.zeros_like(self._prompt_ids)
+            return
 
-        self.unet = load(UNet2DConditionModel, "unet")
-        self.vae = load(AutoencoderKL, "vae")
-        self.text_encoder = load(CLIPTextModel, "text_encoder")
-        tokenizer = load(CLIPTokenizer, "tokenizer")
-        self._scheduler_config = dict(load(DDIMScheduler, "scheduler").config)
+        from diffusers import DDIMScheduler
+        from transformers import CLIPTokenizer
+
+        pinned: dict[str, Any] = {"revision": self.spec.revision}
+        model = self.spec.model_id
+        tokenizer = CLIPTokenizer.from_pretrained(model, subfolder="tokenizer", **pinned)
+        # Read through DDIM only to get the settings: each scheduler takes the ones it knows.
+        self._scheduler_config = dict(
+            DDIMScheduler.load_config(model, subfolder="scheduler", **pinned)
+        )
 
         def encode(text: str) -> torch.Tensor:
             ids: torch.Tensor = tokenizer(
@@ -76,21 +90,42 @@ class LatentDiffusion:
         self._prompt_ids, self._empty_ids = encode(self.spec.prompt), encode("")
 
     def _scheduler(self) -> Any:
-        from diffusers import DDIMScheduler, EulerDiscreteScheduler
+        import diffusers
 
-        cls = {"ddim": DDIMScheduler, "euler": EulerDiscreteScheduler}[self.spec.scheduler]
-        scheduler = cls.from_config(self._scheduler_config) if self._scheduler_config else cls()
+        cls: Any = {
+            "ddim": diffusers.DDIMScheduler,
+            "euler": diffusers.EulerDiscreteScheduler,
+            "dpmpp-2m": diffusers.DPMSolverMultistepScheduler,
+        }[self.spec.scheduler]
+        settings = cls.from_config(self._scheduler_config).config
+        forced = {k: v for k, v in FORCED_BY_PIPELINE.items() if k in settings}
+        scheduler = cls.from_config(settings, **forced)
         scheduler.set_timesteps(self.spec.steps)
         return scheduler
 
+    def _denoise(self, noisy: torch.Tensor, t: torch.Tensor, context: torch.Tensor) -> Any:
+        if self.program is None:
+            assert self.unet is not None
+            return self.unet(
+                noisy.to(self.dtype), t, encoder_hidden_states=context, return_dict=False
+            )[0]
+        # A compiled denoiser takes one guidance branch at a time. Doing both at once would
+        # double its largest buffers, the attention matrices.
+        size = self.spec.batch_size
+        branches = zip(torch.split(noisy, size), torch.split(context, size), strict=True)
+        return torch.cat([self.program(x, t, c) for x, c in branches])
+
     @torch.inference_mode()
-    def generate(self) -> Generation:
+    def generate(self, nudge: float = 0.0) -> Generation:
+        """One batch of images. `nudge` scales the starting noise by 1 + nudge: with a value
+        near rounding error, it shows how much of a difference between images means nothing.
+        """
         spec = self.spec
         guided = spec.guidance_scale > 1.0
         scheduler = self._scheduler()
         # Fresh generator each call: every repeat does exactly the same work.
         noise = torch.randn(
-            (spec.batch_size, self.unet.config.in_channels, spec.height // 8, spec.width // 8),
+            (spec.batch_size, self.vae.config.latent_channels, spec.height // 8, spec.width // 8),
             generator=torch.Generator("cpu").manual_seed(self.seed),
         )
         prompt = self._prompt_ids.expand(spec.batch_size, -1)
@@ -103,14 +138,12 @@ class LatentDiffusion:
         context = self.text_encoder(ids)[0]
         encoded = time.perf_counter()
 
-        latents = noise * scheduler.init_noise_sigma
+        latents = noise * (1.0 + nudge) * scheduler.init_noise_sigma
         for t in scheduler.timesteps:
             t0 = time.perf_counter()
             model_in = scheduler.scale_model_input(torch.cat([latents] * (1 + guided)), t)
             t1 = time.perf_counter()
-            predicted = self.unet(
-                model_in.to(self.dtype), t, encoder_hidden_states=context, return_dict=False
-            )[0]
+            predicted = self._denoise(model_in, t, context)
             t2 = time.perf_counter()
             if guided:
                 uncond, cond = predicted.float().chunk(2)
@@ -137,17 +170,30 @@ class LatentDiffusion:
         )
 
     def parameter_bytes(self) -> dict[str, int]:
+        def size(module: Any) -> int:
+            return sum(p.numel() * p.element_size() for p in module.parameters())
+
+        denoiser = size(self.unet) if self.program is None else self.program.file_bytes
         return {
-            name: sum(p.numel() * p.element_size() for p in module.parameters())
-            for name, module in (
-                ("text_encoder", self.text_encoder),
-                ("denoiser", self.unet),
-                ("vae", self.vae),
-            )
+            "text_encoder": size(self.text_encoder),
+            "denoiser": denoiser,
+            "vae": size(self.vae),
         }
+
+
+def to_pixels(image: torch.Tensor) -> torch.Tensor:
+    """The decoder's -1 to 1 range as 8-bit values."""
+    return ((image.clamp(-1, 1) + 1) * 127.5).round().to(torch.uint8).contiguous()
 
 
 def image_digest(image: torch.Tensor) -> str:
     """Hash of the 8-bit image, so runs that should match can be checked for equality."""
-    pixels = ((image.clamp(-1, 1) + 1) * 127.5).round().to(torch.uint8)
-    return hashlib.sha256(pixels.contiguous().numpy().tobytes()).hexdigest()[:16]
+    return hashlib.sha256(to_pixels(image).numpy().tobytes()).hexdigest()[:16]
+
+
+def save_image(image: torch.Tensor, path: Path) -> None:
+    """Save the first image of a batch."""
+    from PIL import Image
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(to_pixels(image)[0].permute(1, 2, 0).numpy()).save(path)

@@ -26,6 +26,8 @@ avl = "armvisionlab.cli:main"
 [dependency-groups]
 dev = ["mypy>=2.5", "pytest>=9.2", "ruff>=0.15", "types-psutil", "types-PyYAML"]
 plots = ["matplotlib>=3.10"]
+# Compiled runtimes. ExecuTorch needs a macOS version its wheels support.
+backends = ["executorch>=1.7,<1.8"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/armvisionlab"]
@@ -51,7 +53,14 @@ mypy_path = "src"
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["diffusers.*", "transformers.*", "huggingface_hub.*"]
+module = [
+  "diffusers.*",
+  "executorch.*",
+  "huggingface_hub.*",
+  "PIL.*",
+  "torchao.*",
+  "transformers.*",
+]
 ignore_missing_imports = true
 follow_imports = "skip"
 

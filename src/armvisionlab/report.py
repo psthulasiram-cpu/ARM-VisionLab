@@ -67,10 +67,7 @@ def summarise(records: list[Record]) -> dict[str, Any]:
     runs = [run for r in records for run in r["result"]["runs"]]
     est = stats.latency(totals(records))
     names = runs[0]["components_s"]
-    components = {
-        n: stats.centre([[run["components_s"][n] for run in r["result"]["runs"]] for r in records])
-        for n in names
-    }
+    components = {n: stats.centre(_component(records, n)) for n in names}
     return {
         "name": first["config"]["name"],
         "config_hash": first["config_hash"],
@@ -88,6 +85,10 @@ def summarise(records: list[Record]) -> dict[str, Any]:
     }
 
 
+def _component(records: list[Record], name: str) -> list[list[float]]:
+    return [[run["components_s"][name] for run in r["result"]["runs"]] for r in records]
+
+
 def compare(baseline: list[Record], candidate: list[Record]) -> dict[str, Any]:
     a, b = baseline[0], candidate[0]
     if a["hardware"]["id"] != b["hardware"]["id"]:
@@ -103,11 +104,16 @@ def compare(baseline: list[Record], candidate: list[Record]) -> dict[str, Any]:
     if a["environment"]["packages"] != b["environment"]["packages"]:
         raise ReportError("package versions differ between the two runs")
     est = stats.speedup(totals(baseline), totals(candidate))
+    components = {}
+    for name in a["result"]["runs"][0]["components_s"]:
+        part = stats.speedup(_component(baseline, name), _component(candidate, name))
+        components[name] = {"speedup": part.value, "ci95": [part.low, part.high]}
     return {
         "baseline": a["config"]["name"],
         "candidate": b["config"]["name"],
         "speedup": est.value,
         "ci95": [est.low, est.high],
         "clear_difference": not est.low <= 1.0 <= est.high,
+        "components": components,
         "warnings": sorted({*warnings(baseline), *warnings(candidate)}),
     }

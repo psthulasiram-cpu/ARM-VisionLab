@@ -3,22 +3,33 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
+from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from . import config, memory
 
 
-def measure(exp: config.Experiment) -> dict[str, Any]:
+def _model(exp: config.Experiment) -> Any:
     import torch
 
     torch.set_num_threads(exp.runtime.threads)
 
-    from .workloads.latent_diffusion import LatentDiffusion, image_digest
+    from .workloads.latent_diffusion import LatentDiffusion
+
+    return LatentDiffusion(exp)
+
+
+def measure(exp: config.Experiment) -> dict[str, Any]:
+    import torch
+
+    from .workloads.latent_diffusion import image_digest
 
     t0 = time.perf_counter()
-    model = LatentDiffusion(exp.workload, exp.runtime.dtype, exp.seed)
+    model = _model(exp)
     load_s = time.perf_counter() - t0
     peak_load = memory.peak_rss_bytes()
     resettable = memory.reset_peak()
@@ -50,29 +61,56 @@ def measure(exp: config.Experiment) -> dict[str, Any]:
 
 
 def profile(exp: config.Experiment) -> dict[str, Any]:
-    import torch
+    if exp.runtime.backend == "executorch":
+        from . import executorch_backend
 
-    torch.set_num_threads(exp.runtime.threads)
+        return executorch_backend.profile(exp)
 
-    from .profiling import profile as run_profile
-    from .workloads.latent_diffusion import LatentDiffusion
+    from . import profiling
 
-    model = LatentDiffusion(exp.workload, exp.runtime.dtype, exp.seed)
+    model = _model(exp)
     for _ in range(exp.protocol.warmup):
         model.generate()
     plain = [model.generate().total_s for _ in range(exp.protocol.repeats)]
-    return {"unprofiled_total_s": plain, **run_profile(model, exp.protocol.repeats)}
+    return {"unprofiled_total_s": plain, **profiling.profile(model, exp.protocol.repeats)}
 
 
-JOBS = {"measure": measure, "profile": profile}
+def compile_denoiser(exp: config.Experiment) -> dict[str, Any]:
+    from . import executorch_backend
+
+    return executorch_backend.compile_denoiser(exp)
+
+
+def generate(exp: config.Experiment, image: str, nudge: float) -> dict[str, Any]:
+    from .workloads.latent_diffusion import image_digest, save_image
+
+    g = _model(exp).generate(nudge)
+    save_image(g.image, Path(image))
+    return {
+        "image_sha256": image_digest(g.image),
+        "nudge": nudge,
+        "total_s": g.total_s,
+        "components_s": g.components_s,
+    }
+
+
+JOBS: dict[str, Callable[..., dict[str, Any]]] = {
+    "measure": measure,
+    "profile": profile,
+    "compile": compile_denoiser,
+    "generate": generate,
+}
 
 
 def main() -> None:
-    # Libraries may print to stdout; keep it for the result alone.
-    out, sys.stdout = sys.stdout, sys.stderr
-    job = json.load(sys.stdin)
-    result = JOBS[job["job"]](config.from_dict(job["config"]))
-    json.dump(result, out)
+    # Compiled libraries print to the process's standard output directly, past `sys.stdout`.
+    # Keep the real output for the result, and send everything else to standard error.
+    with os.fdopen(os.dup(1), "w") as out:
+        os.dup2(2, 1)
+        job = json.load(sys.stdin)
+        options = job.get("options", {})
+        result = JOBS[job["job"]](config.from_dict(job["config"]), **options)
+        json.dump(result, out)
 
 
 if __name__ == "__main__":

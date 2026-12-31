@@ -1,5 +1,4 @@
-"""Command line: avl hardware | validate | count | profile | run | summarise | compare |
-resolve-revision."""
+"""ARM-VisionLab: measure text-to-image diffusion on Arm CPUs."""
 
 from __future__ import annotations
 
@@ -23,10 +22,16 @@ def _select(records: list[report.Record], name: str) -> list[report.Record]:
     return next(iter(groups.values()))
 
 
+def _load(path: Path, args: argparse.Namespace) -> config.Experiment:
+    return config.override(config.load(path), args.set or [])
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="avl", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("hardware", help="describe this machine")
+    p = sub.add_parser("ceilings", help="the most arithmetic and memory traffic this CPU can do")
+    p.add_argument("--threads", type=int, nargs="+", required=True)
     p = sub.add_parser("validate", help="check config files without running them")
     p.add_argument("configs", nargs="+", type=Path)
     p = sub.add_parser("run", help="measure one or more configs, interleaved")
@@ -38,6 +43,15 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("config", type=Path)
     p = sub.add_parser("profile", help="time per operator, from a separate profiled run")
     p.add_argument("config", type=Path)
+    p = sub.add_parser("generate", help="make one image and save it")
+    p.add_argument("config", type=Path)
+    p.add_argument("--out", type=Path, required=True, help="a .png file; not committed")
+    p.add_argument(
+        "--nudge",
+        type=float,
+        default=0.0,
+        help="scale the starting noise by 1 + this, as a control",
+    )
     p = sub.add_parser("summarise", help="summarise result files")
     p.add_argument("results", nargs="+", type=Path)
     p = sub.add_parser("compare", help="speedup of one named config over another")
@@ -46,20 +60,33 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--candidate", required=True)
     p = sub.add_parser("resolve-revision", help="print the current commit of a Hugging Face model")
     p.add_argument("model_id")
+    for name in ("validate", "run", "count", "profile", "generate"):
+        sub.choices[name].add_argument(
+            "--set", nargs="+", metavar="SECTION.KEY=VALUE", help="change values in the config"
+        )
     return parser
 
 
 def _dispatch(args: argparse.Namespace) -> None:
     if args.command == "hardware":
         _show(hardware.collect())
+    elif args.command == "ceilings":
+        from . import ceilings
+
+        hw = hardware.collect()
+        found = [ceilings.measure(hw["features"], threads) for threads in args.threads]
+        _show({"hardware": hw, "ceilings": found})
     elif args.command == "count":
         from . import counting
 
-        _show(counting.count(config.load(args.config)))
+        _show(counting.count(_load(args.config, args)))
     elif args.command == "profile":
-        _show(runner.run_profile(config.load(args.config)))
+        _show(runner.run_profile(_load(args.config, args)))
+    elif args.command == "generate":
+        record = runner.run_generate(_load(args.config, args), args.out, args.nudge)
+        _show({"image": str(args.out), "evidence": record["evidence"], **record["result"]})
     elif args.command in ("validate", "run"):
-        experiments = [config.load(path) for path in args.configs]
+        experiments = [_load(path, args) for path in args.configs]
         if args.command == "run" and args.threads:
             experiments = [e.with_threads(t) for e in experiments for t in args.threads]
         names = [e.name for e in experiments]
@@ -83,9 +110,12 @@ def _dispatch(args: argparse.Namespace) -> None:
 
 def main() -> None:
     args = _parser().parse_args()
+    from .ceilings import CeilingError
+
+    expected = (config.ConfigError, report.ReportError, runner.WorkerError, CeilingError, OSError)
     try:
         _dispatch(args)
-    except (config.ConfigError, report.ReportError, runner.WorkerError, OSError) as exc:
+    except expected as exc:
         sys.exit(f"error: {exc}")
 
 

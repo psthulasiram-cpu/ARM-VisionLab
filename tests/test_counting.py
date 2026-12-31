@@ -41,7 +41,7 @@ def test_convolution_matches_hand_arithmetic():
     import torch
 
     conv = torch.nn.Conv2d(4, 8, 3, padding=1, bias=False, device="meta")
-    tally = counting._count(lambda: conv(torch.empty(1, 4, 16, 16, device="meta")))
+    tally = counting._count(lambda: conv(torch.empty(1, 4, 16, 16, device="meta"))).tally
     entry = tally["convolution"]
     assert entry["flops"] == 2 * (16 * 16) * (3 * 3) * 4 * 8
     assert entry["bytes"] == 4 * (4 * 256 + 8 * 256 + 4 * 8 * 9)
@@ -52,12 +52,28 @@ def test_attention_is_one_operator_without_a_stored_attention_matrix():
 
     x = torch.empty(1, 2, 100, 8, device="meta")
     sdpa = torch.nn.functional.scaled_dot_product_attention
-    tally = counting._count(lambda: sdpa(x, x + 0, x + 1))
+    tally = counting._count(lambda: sdpa(x, x + 0, x + 1)).tally
     entry = tally["scaled_dot_product_attention"]
     assert "bmm" not in tally
     assert "softmax" not in tally
     assert entry["flops"] == 2 * (2 * 2 * 100 * 100 * 8)
     assert entry["bytes"] == 4 * 4 * (2 * 100 * 8)
+
+
+def test_attention_scores_match_hand_arithmetic():
+    # Tiny-SD's denoiser has three transformer blocks at each of three resolutions. Each has
+    # eight heads, one self-attention and one attention over the 77 prompt tokens.
+    tiny = count(source="random-tiny-sd", guidance_scale=1.0)["components"]
+    expected = sum(3 * 8 * (n * n + n * 77) for n in (64 * 64, 32 * 32, 16 * 16))
+    assert tiny["denoiser"]["attention_scores"] == expected
+    assert tiny["vae_decoder"]["attention_scores"] == (64 * 64) ** 2
+
+
+def test_int8_is_refused_and_not_miscounted():
+    data = {**BASE, "runtime": {"threads": 1, "backend": "executorch", "dtype": "int8"}}
+    data["runtime"]["softmax_guard"] = True
+    with pytest.raises(config.ConfigError, match="count the FP32 model"):
+        counting.count(config.from_dict(data))
 
 
 def test_total_agrees_with_pytorchs_own_counter(sd15):

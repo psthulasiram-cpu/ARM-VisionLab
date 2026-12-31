@@ -62,8 +62,6 @@ _GROUPS = {
 }
 _CATEGORY = {op: group for group, ops in _GROUPS.items() for op in ops}
 CATEGORIES = (*_GROUPS, "other")
-# The categories INT8 kernels can speed up. Everything else stays in floating point.
-MATRIX = ("convolution", "linear", "attention")
 
 
 def base_name(op: str) -> str:

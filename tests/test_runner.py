@@ -27,7 +27,7 @@ def test_schedule_is_blocked_random_and_repeatable():
 @pytest.mark.parametrize(
     ("source", "platform", "ci", "commit", "dirty", "expected"),
     [
-        ("random-tiny", "arm-linux", False, "abc", False, "random-weights"),
+        ("random-mini", "arm-linux", False, "abc", False, "random-weights"),
         ("random-sd15", "arm-linux", False, "abc", False, "random-weights"),
         ("pretrained", "not-arm", False, "abc", False, "not-arm"),
         ("pretrained", "arm-linux", True, "abc", False, "ci-smoke"),

@@ -1,0 +1,18 @@
+# Checks the ExecuTorch route end to end. Random weights: the timings mean nothing.
+name: smoke-executorch-int8
+seed: 0
+workload:
+  source: random-mini
+  height: 64
+  width: 64
+  steps: 3
+  guidance_scale: 7.5
+runtime:
+  threads: 2
+  backend: executorch
+  dtype: int8
+  softmax_guard: false
+protocol:
+  processes: 3
+  warmup: 1
+  repeats: 3
