@@ -2,7 +2,20 @@
 
 Reproducible benchmarking of text-to-image diffusion models on Arm CPUs, built to answer one question: **can operator-level characterisation predict which optimisations will help, and do those choices carry over between Arm CPU designs?**
 
-> **Status: Stage 2 of 8, characterisation.** There are no benchmark results yet. The tools run on Arm, and [early findings](docs/stage-2-findings.md) are labelled exploratory.
+> **Status: Stage 3 of 8.** Everything measured so far comes from shared cloud machines and is labelled exploratory. Controlled runs on an M3 Max and an Arm server come next.
+
+## First finding: where INT8's gain goes in image generation
+
+Arm publishes an INT8 version of the Tiny-SD image generator that is only 1.17 times faster than FP32 on a phone. On a Neoverse N2 server CPU, over a third of its denoiser's time turned out to be a check around softmax that this model never needs. The time saved by removing it was predicted before the experiment ran.
+
+![Time per denoiser call by operator group, and INT8 speedup by image size](docs/figures/int8-puzzle.png)
+
+- Removing the check raises INT8's gain per denoiser call from 1.91 to 2.49 times.
+- BF16 in ordinary PyTorch matches the best INT8 denoiser and stays closer to the FP32 picture.
+- The phone's own figure is not explained yet. The same recipe gave 1.78 times for a whole image here.
+- The overhead itself was already known: [ExecuTorch #25043](https://github.com/pytorch/executorch/pull/25043) removes it. What it costs image generation is what is measured here.
+
+Plan, predictions, results and limits: [the INT8 puzzle](docs/int8-puzzle.md).
 
 ## What works today
 
@@ -11,12 +24,15 @@ Reproducible benchmarking of text-to-image diffusion models on Arm CPUs, built t
 - Time per operator, from a separate profiled run (`avl profile`)
 - Thread sweeps (`avl run ... --threads 1 2 4 8`)
 - FP32 and BF16 on the CPU with PyTorch
+- FP32 and dynamic INT8 denoisers compiled with ExecuTorch and XNNPACK, with a list of the operators XNNPACK leaves out
+- Peak arithmetic and memory rates of the CPU, to judge kernels against (`avl ceilings`)
+- Single images with a sensitivity control (`avl generate`)
 - Every replicate in a fresh process, with configurations interleaved in random order
 - Medians with 95% intervals from a two-level bootstrap
 - A record of CPU features, power state, software versions, git commit and every raw timing
 - An evidence label on every record, so test runs cannot be mistaken for results
 
-Quantisation, ONNX Runtime, ExecuTorch, hardware counters and image-quality metrics are planned, not implemented.
+ONNX Runtime, static quantisation, hardware counters and image-quality metrics are planned, not implemented.
 
 ## Quick start
 
@@ -32,6 +48,8 @@ uv run avl summarise results/raw/*.jsonl
 
 The smoke configurations use random weights and download nothing. Their timings are meaningless.
 
+ExecuTorch is optional: install it with `uv sync --group backends`. `avl ceilings` needs a C compiler.
+
 ## Measure a real model
 
 ```bash
@@ -46,7 +64,7 @@ uv run avl validate configs/sd15-fp32.yaml
 uv run avl run configs/sd15-fp32.yaml
 ```
 
-The first run downloads several gigabytes, and the download is not part of the timings. This path has not yet been run against the real model.
+The first run downloads several gigabytes, and the download is not part of the timings. This path has been run with Tiny-SD on Arm Linux, but not yet with Stable Diffusion 1.5.
 
 ## Evidence labels
 
@@ -71,6 +89,8 @@ src/armvisionlab/
   memory.py          peak memory
   counting.py        arithmetic and data per operator
   profiling.py       time per operator
+  executorch_backend.py  compile, run and profile the denoiser with ExecuTorch
+  ceilings.py        peak arithmetic and memory rates (C source in native/)
   operators.py       operator categories
   workloads/         models under test
   worker.py          one process replicate
@@ -81,12 +101,13 @@ docs/                methodology, GitHub setup and experiment log
 results/raw/         local scratch output, not committed
 results/exploratory/ records behind early findings, not results
 results/published/   raw records behind reported numbers, once there are any
-scripts/             figures
+scripts/             experiments and figures
 ```
 
 ## Documentation
 
 - [Methodology](docs/methodology.md): what is measured, and why it is done this way
+- [The INT8 puzzle](docs/int8-puzzle.md): the main experiment so far, with predictions made in advance
 - [Stage 2 findings](docs/stage-2-findings.md): what the counts and a first Arm profile show
 - [GitHub setup](docs/github-setup.md): publish this repository safely
 - [Experiment log](docs/experiment-log.md): what was run, decided and learned

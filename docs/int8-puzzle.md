@@ -75,3 +75,78 @@ scripts/int8_puzzle.sh images 2
 ```
 
 The last number is the thread count. Use your number of performance cores. The first run downloads about 2 GB, and the compiled models take about 10 GB in `models/`.
+
+## Results
+
+Run on 31 December 2026 from commit `3603f1b`, on GitHub's Arm runner: a Neoverse N2 with four virtual cores. **These results are exploratory.** They come from one type of shared cloud machine, one small model and one prompt.
+
+**The guard takes 37% of the INT8 denoiser's time on this CPU.** With it, INT8 makes a denoiser call 1.91 times faster than FP32. With it removed from both versions, 2.49 times. The picture does not change in any way that INT8 does not cause by itself.
+
+**INT8 is not the best option here.** Ordinary PyTorch in BF16 matches the fastest INT8 denoiser, stays much closer to the FP32 picture, needs no compiling, and speeds up the decoder too.
+
+![Time per denoiser call by operator group, and INT8 speedup by image size](figures/int8-puzzle.png)
+
+One profiled call per bar and per point. Dashed lines are the predictions above.
+
+### Time and memory
+
+| Version | One denoiser call (s) | Four-step image (s) | Image at Arm's settings (s) | Peak memory (GB) |
+| --- | --- | --- | --- | --- |
+| ExecuTorch FP32 | 6.73 [6.72, 6.75] | 55.3 [55.1, 55.8] | 359 | 6.8 |
+| ExecuTorch FP32, no guard | 5.35 [5.28, 5.37] | 50.0 [49.2, 50.2] | 291 | 5.2 |
+| ExecuTorch INT8, Arm's recipe | 3.52 [3.50, 3.56] | 42.5 [42.3, 42.7] | 202 | 5.8 |
+| ExecuTorch INT8, no guard | 2.15 [2.12, 2.16] | 37.0 [36.8, 37.4] | 132 | 4.3 |
+| PyTorch FP32 | 5.84 [5.81, 5.85] | 52.0 [51.6, 52.4] | 307 | 4.7 |
+| PyTorch BF16 | 2.12 [2.06, 2.18] | 20.2 [19.7, 21.2] | 110 | 4.3 |
+
+Two threads, 512x512. The first two columns are medians of five processes with 95% intervals. "Arm's settings" means 25 guided steps, timed once. Memory is the highest of the five processes and includes the text encoder and the decoder.
+
+The compiled versions behave like Arm's own files, which took 6.72 s and 3.51 s per call on the same type of CPU.
+
+### Did the predictions hold?
+
+1. **Same picture: yes.** The two FP32 images agree to 82 dB, and no pixel value differs by more than 1 in 255. The two INT8 images agree to 28.0 dB, and the nudge control to 27.2 dB, so the guard changes no more than the nudge does.
+2. **Same saving at both precisions: yes.** 1.39 s in FP32 and 1.38 s in INT8.
+3. **Less help on larger images: yes.** See the figure. The guard costs about 3 ns per attention score at all three sizes. Its share of the INT8 call rises from 20% at 256x256 to 37% at 512x512, and stays at 37% with one, two or four threads.
+4. **Whole images: yes.** 359, 202 and 132 s, against 364, 206 and 139 s.
+5. **PyTorch FP32: yes.** 5.84 s, against 5.71 s.
+
+Across all 13 call times the median error was 1.7% and the largest 5.3%. This was an easy test, though: the same kernels on the same type of CPU, with only the amount of work changed.
+
+### What it means
+
+**H2 is supported here.** INT8 makes convolution and linear layers 4.8 times faster, but the whole call only 1.9 times. The guard accounts for 48% of that lost speed, attention left in FP32 for 40%, and everything else for 11%. The separate conversions between number formats take only 8 ms.
+
+**H1 holds for this model.** The decoder takes 51% of a four-step image with the slowest denoiser and 76% with the fastest INT8 one.
+
+**Covering more operators matched speeding up fewer of them more.** BF16 made the layers 3.6 times faster and attention 1.7 times faster. INT8 made the layers 4.8 times faster and left attention alone. The denoisers ended level. INT8 keeps one advantage, size: its denoiser file is 0.33 GB, against 0.65 GB of weights in BF16.
+
+**There is room left.** FP32 layers run at 93% of the peak measured on this CPU, but INT8 layers at 56% of theirs.
+
+**The phone is not explained.** Arm's files contain the guard, so the phone pays for it too, but how much is unknown. The same recipe gave 1.78 times for a whole image here and 1.17 times on the phone.
+
+### The pictures
+
+![The same prompt and starting noise in four versions](figures/int8-puzzle-images.jpg)
+
+Prompt: "a small kitchen with a low ceiling". BF16 agrees with FP32 to 41 dB. The INT8 images agree with it to only 22 dB: a different kitchen, equally plausible. One prompt cannot say whether INT8 is good enough. That needs many prompts and proper metrics.
+
+### Found on the way
+
+- **A checkpoint carried a hidden memory layout,** which stopped ExecuTorch and would have changed PyTorch's kernels unnoticed.
+- **Our DDIM loop used two settings that the Diffusers pipeline overrides.** The new comparison with that pipeline caught it. This experiment uses a different sampler.
+- **INT8 images are fragile.** Changing the starting noise by one part in a million changes the picture visibly.
+
+### Next
+
+1. Run attention in FP16 inside the INT8 denoiser. A trial on a miniature model compiled and kept its accuracy.
+2. Speed up the decoder, which is now most of a few-step image.
+3. Repeat this page on the M3 Max, to see whether the ranking carries over (H4).
+
+### Records
+
+In `results/exploratory/int8-puzzle/`: `predictions.json`, `timings.jsonl`, `profiles.jsonl`, `images.jsonl` and `ceilings.json`, plus the profile of Arm's own files that the predictions started from. To redraw the figure:
+
+```bash
+uv run --group plots scripts/plot_int8_puzzle.py results/exploratory/int8-puzzle figure.png
+```

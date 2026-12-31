@@ -16,6 +16,26 @@ Decision or next step:
 ## Sessions
 
 ```text
+Date and machine: 31 December 2026, GitHub Arm runner (Neoverse N2, 4 vCPU, 16 GB)
+Question: Why does INT8 help image generation so little, and does removing the softmax guard fix it?
+Command and commit: scripts/int8_puzzle.sh timing|sizes|images 2, 3603f1b
+Result files: results/exploratory/int8-puzzle/
+What happened: The guard was 37% of the INT8 call. All five predictions held. BF16 in PyTorch, which
+  nothing had predicted, matched the best INT8 denoiser and was fastest for the whole image.
+  A first attempt at 63f524c failed: the checkpoint's memory layout stopped ExecuTorch.
+Decision or next step: Try FP16 attention inside the INT8 denoiser, then the decoder. Repeat on the M3 Max.
+```
+
+```text
+Date and machine: 31 December 2026, GitHub Arm runner (Neoverse N2, 2 vCPU, 8 GB)
+Question: What do Arm's published Tiny-SD files spend their time on?
+Command and commit: scripts/probe/arm_published_tinysd.py, f81e161
+Result files: results/exploratory/int8-puzzle/arm-published-files-neoverse-n2.json
+What happened: 38% of the INT8 denoiser call went to five operators that guard softmax against masks.
+Decision or next step: Write predictions, then compare versions with and without them.
+```
+
+```text
 Date and machine: 30 December 2026, GitHub Arm runner (Neoverse N2, 2 vCPU, 8 GB)
 Question: Do the profiler and operator categories work on Arm at full model size?
 Command and commit: avl profile configs/sd15-architecture.yaml, 2b98b7e
@@ -34,3 +54,6 @@ Decision or next step: Repeat with real weights on the M3 Max, then sweep thread
 | No Git LFS | Weights are downloaded from pinned commits, and raw records are small text files |
 | Operator counts and times are kept separate | Data moved is not a proxy for time: 70% of the decoder's data took 6% of its time |
 | CI timings are never results | Shared virtual machines have uncontrolled load |
+| Weights are loaded in the default memory layout | A checkpoint's own layout changed which kernels ran |
+| INT8 images are compared against a nudge control | INT8 turns a rounding-sized change into a visible one |
+| ExecuTorch came before ONNX Runtime | It is the route Arm publishes, so its results explain Arm's own figures |

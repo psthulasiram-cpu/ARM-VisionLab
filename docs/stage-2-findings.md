@@ -30,7 +30,7 @@ Setup: Stable Diffusion 1.5 architecture, 512x512, FP32. Time: PyTorch 2.16.0, t
 ## What this does to the hypotheses
 
 - **H1** (the decoder becomes a main bottleneck in few-step generation) now looks likely from arithmetic alone. It needs confirming, but it is no longer a bold prediction.
-- **H2** (operators left in floating point cap the gain from INT8) looks weaker for two cores. If only 3% to 6% of time is outside matrix kernels, that share cannot explain a small speedup by itself. Better suspects are INT8 kernels that barely beat FP32, format conversion, and components left unquantised. The non-matrix share should grow with more cores and faster matrix kernels, so test H2 across thread counts.
+- **H2** (operators left in floating point cap the gain from INT8): this page first said that H2 looked weaker, because only 3% to 6% of time was outside matrix kernels. **That reasoning was wrong, and Stage 3 corrects it.** It counted attention as work that INT8 speeds up, but Arm's INT8 recipe leaves attention in FP32. It also assumed that ExecuTorch spends its time as PyTorch does, and it does not. See [the INT8 puzzle](int8-puzzle.md).
 
 ## Two traps found on the way
 
