@@ -1,6 +1,5 @@
-# Runs the operator profiler on a full-size model with random weights on an Arm Linux runner.
-# It shows whether the tooling works on Arm and which kernels are called. The machine is
-# shared, so its numbers are exploratory and never enter the results.
+# Runs an experiment on GitHub's Arm Linux machines: by hand, or by pushing a probe/ branch.
+# These machines are shared, so the numbers are exploratory and never enter the results.
 name: Arm probe
 
 on:
@@ -12,14 +11,27 @@ permissions:
   contents: read
 
 jobs:
-  profile:
+  int8-puzzle:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [timing, sizes, images]
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 40
+    timeout-minutes: 150
+    env:
+      UV_NO_SYNC: "1"
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-      - run: uv sync --locked --no-dev
-      - run: uv run --no-dev avl profile configs/sd15-architecture.yaml > probe.json
-      - run: cat probe.json
+      - run: uv sync --locked --group backends
+      - run: scripts/int8_puzzle.sh ${{ matrix.part }} 2
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: int8-puzzle-${{ matrix.part }}
+          path: results/raw/int8-puzzle/
+          if-no-files-found: error
+          retention-days: 30
