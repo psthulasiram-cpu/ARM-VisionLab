@@ -35,3 +35,6 @@ jobs:
           path: results/raw/int8-puzzle/
           if-no-files-found: error
           retention-days: 30
+      # The log holds a copy, for places that can read logs but not download files.
+      - if: ${{ !cancelled() }}
+        run: tar -C results/raw -cz int8-puzzle | base64 -w 1000 | sed 's/^/RESULT /'

@@ -17,6 +17,6 @@ runtime:
   backend: pytorch-eager
   dtype: bfloat16
 protocol:
-  processes: 3
+  processes: 5
   warmup: 1
   repeats: 1

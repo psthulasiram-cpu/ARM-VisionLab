@@ -17,11 +17,10 @@ profile() { # VERSION SIZE THREADS
 
 case $part in
   timing)
-    avl ceilings --threads 1 "$threads" > "$out/ceilings.json"
+    avl ceilings --threads 1 "$threads" $((2 * threads)) > "$out/ceilings.json"
     avl run "$configs"/*.yaml --out "$out" --set runtime.threads="$threads"
     for version in "${compiled[@]}"; do
-      profile "$version" 512 "$threads"
-      [ "$threads" -eq 1 ] || profile "$version" 512 1
+      for n in 1 "$threads" $((2 * threads)); do profile "$version" 512 "$n"; done
     done
     for version in pytorch-fp32 pytorch-bf16; do profile "$version" 512 "$threads"; done
     ;;
@@ -35,7 +34,7 @@ case $part in
       avl generate "$configs/$1.yaml" --out "$out/image-$2.png" --nudge "$3" \
         --set runtime.threads="$threads" workload.steps=25 workload.guidance_scale=7.5
     }
-    for version in pytorch-fp32 "${compiled[@]}"; do image "$version" "$version" 0; done
+    for version in pytorch-{fp32,bf16} "${compiled[@]}"; do image "$version" "$version" 0; done
     # Control: the same two programs, with a rounding-sized change to the starting noise.
     for version in executorch-{fp32,int8}-plain; do image "$version" "$version-nudged" 1e-6; done
     ;;

@@ -25,8 +25,8 @@ Six versions of the same Tiny-SD weights. Only the denoiser differs.
 | `executorch-int8-guard` | ExecuTorch with XNNPACK | INT8 convolution and linear layers | kept: Arm's published recipe |
 | `executorch-int8-plain` | ExecuTorch with XNNPACK | INT8 convolution and linear layers | removed |
 
-- **Speed:** 512x512, four steps without guidance, so each timed image holds four denoiser calls. Three processes per version in random order, each after one untimed image.
-- **Where the time goes:** one profiled denoiser call per version, at one and two threads.
+- **Speed:** 512x512, four steps without guidance, so each timed image holds four denoiser calls. Five processes per version in random order, each after one untimed image.
+- **Where the time goes:** one profiled denoiser call per version, at one, two and four threads.
 - **Image size:** the same profile at 256x256, 384x384 and 512x512.
 - **Images:** 25 guided steps, as Arm publishes, from the same starting noise. Two more images repeat the versions without a guard after a nudge of one part in a million, as a control.
 - **What the CPU could do:** peak arithmetic and memory rates from `avl ceilings`.
@@ -54,6 +54,10 @@ They come from `scripts/int8_puzzle_predict.py`. Its one assumption is that each
 A time counts as wrong if it is more than 15% out at 512x512, or 25% at the smaller sizes. The absolute times apply only to a Neoverse N2. On another CPU, only the ratios are tested.
 
 **What it means for hypothesis H2** (operators left in floating point cap the gain from INT8): H2 is supported for this runtime and CPU if removing the guard raises the INT8 speedup of a call by at least a fifth, and if the largest remaining group is then attention, which is still in FP32.
+
+### One change to this plan
+
+A first attempt on 31 December 2026 stopped before any compiled version had been timed. The published weights gave some layers an unusual memory layout, which ExecuTorch refuses, so weights are now put into the default layout on loading. The repository had also become public, which gives it larger free machines. So the plan went from three processes to five, and gained four threads. The predictions did not change. The only time seen by then was one PyTorch FP32 image: 304 s, against 314 s predicted.
 
 ## What it cannot show
 
