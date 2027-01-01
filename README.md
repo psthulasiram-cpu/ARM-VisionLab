@@ -1,5 +1,7 @@
 # ARM-VisionLab
 
+[![CI](https://github.com/psthulasiram-cpu/ARM-VisionLab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/psthulasiram-cpu/ARM-VisionLab/actions/workflows/ci.yml)
+
 Reproducible benchmarking of text-to-image diffusion models on Arm CPUs, built to answer one question: **can operator-level characterisation predict which optimisations will help, and do those choices carry over between Arm CPU designs?**
 
 > **Status: Stage 4 of 8.** Image scores are results. Timings so far come from shared cloud machines and are labelled exploratory. Controlled runs on an M3 Max and an Arm server come next.
@@ -9,7 +11,7 @@ Reproducible benchmarking of text-to-image diffusion models on Arm CPUs, built t
 Arm publishes an INT8 version of the Tiny-SD image generator, made for a phone. On a Neoverse N2 server CPU, three changes cut the time for one image from 202 s to 88 s:
 
 1. **Remove a check around softmax** that this model never needs. It took 37% of the INT8 denoiser's time.
-2. **Run attention in FP16.** Arm's recipe leaves it in FP32.
+2. **Run attention in FP16.** Arm's recipe leaves it in FP32, where it took another 31%.
 3. **Run the image decoder in BF16.** Arm's recipe leaves it in FP32 too.
 
 ![Time per call, speedup by image size, time per image and error per call](docs/figures/fp16-attention.png)
@@ -138,8 +140,10 @@ scripts/             experiments and figures
 - [GitHub setup](docs/github-setup.md): publish this repository safely
 - [Experiment log](docs/experiment-log.md): what was run, decided and learned
 
+## AI assistance
+
+This project is built with an AI assistant (Claude). It helped with the plan, code, experiments, analysis and documentation.
+
 ## Licence
 
 Code is under the [Apache License 2.0](LICENSE). Model weights are not included and keep their own licences. Read each model card before use.
-
-The code and documentation so far were drafted with AI assistance (Claude).
